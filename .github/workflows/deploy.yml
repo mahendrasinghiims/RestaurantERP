@@ -70,10 +70,7 @@ jobs:
             exit 1
           }
 
-          & $msdeploy `
-            -verb:sync `
-            "-source:contentPath=$PWD\publish" `
-            "-dest:contentPath=$env:MSDEPLOY_SITE,computerName=$env:MSDEPLOY_URL,userName=$env:'Administrator',password=$env:'cK-JX;5ci@jR6qCYd(gE%fm3tuxyvGFP',authType=Basic" `
-            -allowUntrusted `
-            -enableRule:AppOffline
+          $publishPath = Join-Path $PWD 'publish'
+          $destination = "contentPath=$($env:MSDEPLOY_SITE),computerName=$($env:MSDEPLOY_URL),userName=$($env:MSDEPLOY_USERNAME),password=$($env:MSDEPLOY_PASSWORD),authType=Basic"
+          & $msdeploy -verb:sync "-source:contentPath=$publishPath" "-dest:$destination" -allowUntrusted -enableRule:AppOffline
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
