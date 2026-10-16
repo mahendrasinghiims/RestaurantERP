@@ -1,10 +1,10 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using RestaurantERP.Data;
 using RestaurantERP.Helpers;
 using RestaurantERP.Models;
+using RestaurantERP.Services;
 
 namespace RestaurantERP.Controllers;
 
@@ -14,25 +14,37 @@ public class AttendanceController : Controller
     private readonly AttendanceRepository _attendance;
     private readonly StoreRepository _stores;
     private readonly AuditLogRepository _audit;
+    private readonly EntryDateSession _entryDate;
 
-    public AttendanceController(AttendanceRepository attendance, StoreRepository stores, AuditLogRepository audit)
+    public AttendanceController(
+        AttendanceRepository attendance,
+        StoreRepository stores,
+        AuditLogRepository audit,
+        EntryDateSession entryDate)
     {
         _attendance = attendance;
         _stores = stores;
         _audit = audit;
+        _entryDate = entryDate;
     }
 
-    public Task<IActionResult> Foh(int? storeId, string? period)
-        => SheetAsync(AttendanceTypes.Foh, storeId, period);
+    public Task<IActionResult> Foh(int? storeId)
+        => SheetAsync(AttendanceTypes.Foh, storeId);
 
-    public Task<IActionResult> Hoh(int? storeId, string? period)
-        => SheetAsync(AttendanceTypes.Hoh, storeId, period);
+    public Task<IActionResult> Hoh(int? storeId)
+        => SheetAsync(AttendanceTypes.Hoh, storeId);
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = RoleCodes.Operations)]
     public async Task<IActionResult> Save(AttendanceSaveInput input)
     {
+        if (_entryDate.Date is not DateTime workDate)
+        {
+            TempData["Error"] = "Choose the data entry date on the dashboard first.";
+            return RedirectToAction("Index", "Dashboard");
+        }
+
         if (!AttendanceTypes.IsValid(input.HouseType))
         {
             return BadRequest();
@@ -43,21 +55,9 @@ public class AttendanceController : Controller
             return Forbid();
         }
 
-        if (input.Month is < 1 or > 12 || input.Year is < 2000 or > 2100)
-        {
-            TempData["Error"] = "Choose a valid month.";
-            return RedirectToSheet(input);
-        }
-
-        var days = DateTime.DaysInMonth(input.Year, input.Month);
         foreach (var cell in input.Cells)
         {
-            if (cell.WorkDate.Year != input.Year || cell.WorkDate.Month != input.Month || cell.WorkDate.Day > days)
-            {
-                TempData["Error"] = "A day on this sheet is outside the selected month.";
-                return RedirectToSheet(input);
-            }
-
+            cell.WorkDate = workDate;
             if (!HoursOk(cell.PayrollHours) || !HoursOk(cell.MealHours))
             {
                 TempData["Error"] = "Hours must be between 0 and 24.";
@@ -65,12 +65,12 @@ public class AttendanceController : Controller
             }
         }
 
-        var result = await _attendance.SaveAsync(input, User.GetUserId());
+        var result = await _attendance.SaveAsync(input, User.GetUserId(), workDate);
         if (result.Success)
         {
             await _audit.InsertAsync(User.GetUserId(), User.GetUsername(), User.GetRoleCode(),
                 "ATTENDANCE_SAVE", "Attendance", null, input.StoreId,
-                $"{input.HouseType} {input.Year}-{input.Month:00}", Ip());
+                $"{input.HouseType} {workDate:yyyy-MM-dd}", Ip());
             TempData["Success"] = result.Message;
         }
         else
@@ -81,43 +81,44 @@ public class AttendanceController : Controller
         return RedirectToSheet(input);
     }
 
-    private async Task<IActionResult> SheetAsync(string houseType, int? storeId, string? period)
+    private async Task<IActionResult> SheetAsync(string houseType, int? storeId)
     {
-        var (year, month) = ParsePeriod(period);
-        var store = await ResolveStoreAsync(storeId);
+        if (_entryDate.Date is not DateTime workDate)
+        {
+            TempData["Error"] = "Choose the data entry date on the dashboard first.";
+            return RedirectToAction("Index", "Dashboard");
+        }
+
+        var store = await ResolveStoreAsync(storeId ?? _entryDate.StoreId);
         if (store.Error is not null)
         {
             TempData["Error"] = store.Error;
-            return View("Sheet", EmptyPage(houseType, year, month));
+            return View("Sheet", EmptyPage(houseType, workDate));
         }
 
-        var page = await LoadPageAsync(houseType, store.StoreId, year, month, store.StoreLocked);
+        var page = await LoadPageAsync(houseType, store.StoreId, workDate, store.StoreLocked);
         return View("Sheet", page);
     }
 
-    private async Task<AttendanceSheetPage> LoadPageAsync(string houseType, int storeId, int year, int month, bool storeLocked)
+    private async Task<AttendanceSheetPage> LoadPageAsync(string houseType, int storeId, DateTime workDate, bool storeLocked)
     {
         var employees = await _attendance.GetEmployeesAsync(storeId, houseType);
-        var entries = await _attendance.GetEntriesAsync(storeId, houseType, year, month);
-        var lookup = entries.ToDictionary(entry => (entry.UserId, entry.WorkDate.Date));
-        var daysInMonth = DateTime.DaysInMonth(year, month);
+        var entries = await _attendance.GetEntriesAsync(storeId, houseType, workDate);
+        var lookup = entries.ToDictionary(entry => entry.UserId);
         var formIndex = 0;
-        var days = Enumerable.Range(1, daysInMonth).Select(day =>
+        var day = new AttendanceDayRow
         {
-            var date = new DateTime(year, month, day);
-            return new AttendanceDayRow
+            WorkDate = workDate.Date,
+            Cells = employees.Select(employee =>
             {
-                WorkDate = date,
-                Cells = employees.Select(employee =>
-                {
-                    var entry = lookup.TryGetValue((employee.UserId, date), out var saved)
-                        ? saved
-                        : new AttendanceEntry { UserId = employee.UserId, WorkDate = date };
-                    entry.Index = formIndex++;
-                    return entry;
-                }).ToList()
-            };
-        }).ToList();
+                var entry = lookup.TryGetValue(employee.UserId, out var saved)
+                    ? saved
+                    : new AttendanceEntry { UserId = employee.UserId, WorkDate = workDate.Date };
+                entry.WorkDate = workDate.Date;
+                entry.Index = formIndex++;
+                return entry;
+            }).ToList()
+        };
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
@@ -128,26 +129,14 @@ public class AttendanceController : Controller
             StoreName = store?.StoreName,
             StoreLocked = storeLocked,
             CanEdit = CanEdit(),
-            Year = year,
-            Month = month,
+            WorkDate = workDate.Date,
             Employees = employees,
-            Days = days
+            Days = [day]
         };
     }
 
     private static bool HoursOk(decimal? hours)
         => hours is null || (hours >= 0 && hours <= 24);
-
-    private static (int Year, int Month) ParsePeriod(string? period)
-    {
-        if (DateTime.TryParseExact(period, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-        {
-            return (date.Year, date.Month);
-        }
-
-        var today = DateTime.Today;
-        return (today.Year, today.Month);
-    }
 
     private async Task<(int StoreId, bool StoreLocked, string? Error)> ResolveStoreAsync(int? requested)
     {
@@ -170,11 +159,10 @@ public class AttendanceController : Controller
             : (stores[0].StoreId, false, null);
     }
 
-    private static AttendanceSheetPage EmptyPage(string houseType, int year, int month) => new()
+    private static AttendanceSheetPage EmptyPage(string houseType, DateTime workDate) => new()
     {
         HouseType = houseType,
-        Year = year,
-        Month = month,
+        WorkDate = workDate.Date,
         CanEdit = false,
         StoreLocked = true
     };
@@ -202,7 +190,7 @@ public class AttendanceController : Controller
 
     private IActionResult RedirectToSheet(AttendanceSaveInput input)
         => RedirectToAction(input.HouseType == AttendanceTypes.Hoh ? nameof(Hoh) : nameof(Foh),
-            new { storeId = input.StoreId, period = $"{input.Year:0000}-{input.Month:00}" });
+            new { storeId = input.StoreId });
 
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }

@@ -187,28 +187,23 @@ GO
 CREATE OR ALTER PROCEDURE dbo.usp_Attendance_Get
     @StoreId   INT,
     @HouseType NVARCHAR(10),
-    @Year      INT,
-    @Month     INT
+    @WorkDate  DATE
 AS
 BEGIN
     SET NOCOUNT ON;
-    DECLARE @From DATE = DATEFROMPARTS(@Year, @Month, 1);
-    DECLARE @To DATE = DATEADD(MONTH, 1, @From);
 
     SELECT UserId, WorkDate, PayrollHours, MealHours
     FROM dbo.AttendanceEntries
     WHERE StoreId = @StoreId
       AND HouseType = @HouseType
-      AND WorkDate >= @From
-      AND WorkDate < @To;
+      AND WorkDate = @WorkDate;
 END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_Attendance_Save
     @StoreId   INT,
     @HouseType NVARCHAR(10),
-    @Year      INT,
-    @Month     INT,
+    @WorkDate  DATE,
     @Entries   NVARCHAR(MAX),
     @UserId    INT,
     @Success   BIT OUTPUT,
@@ -230,21 +225,17 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @From DATE = DATEFROMPARTS(@Year, @Month, 1);
-    DECLARE @To DATE = DATEADD(MONTH, 1, @From);
-
     DELETE FROM dbo.AttendanceEntries
     WHERE StoreId = @StoreId
       AND HouseType = @HouseType
-      AND WorkDate >= @From
-      AND WorkDate < @To;
+      AND WorkDate = @WorkDate;
 
     INSERT INTO dbo.AttendanceEntries (StoreId, UserId, HouseType, WorkDate, PayrollHours, MealHours, UpdatedBy)
     SELECT
         @StoreId,
         j.UserId,
         @HouseType,
-        j.WorkDate,
+        @WorkDate,
         j.PayrollHours,
         j.MealHours,
         @UserId
@@ -258,8 +249,7 @@ BEGIN
     ) j
     INNER JOIN dbo.Users u ON u.UserId = j.UserId AND u.StoreId = @StoreId AND u.IsActive = 1
     INNER JOIN dbo.EmployeeProfiles p ON p.UserId = u.UserId AND p.HouseType = @HouseType
-    WHERE j.WorkDate >= @From
-      AND j.WorkDate < @To
+    WHERE j.WorkDate = @WorkDate
       AND (j.PayrollHours IS NOT NULL OR j.MealHours IS NOT NULL);
 
     SET @Success = 1;

@@ -64,12 +64,9 @@ public class AttendanceSheetPage
     public string? StoreName { get; set; }
     public bool StoreLocked { get; set; }
     public bool CanEdit { get; set; }
-    public int Year { get; set; }
-    public int Month { get; set; }
+    public DateTime WorkDate { get; set; }
     public IReadOnlyList<AttendanceEmployee> Employees { get; set; } = [];
     public IReadOnlyList<AttendanceDayRow> Days { get; set; } = [];
-
-    public string Period => $"{Year:0000}-{Month:00}";
 
     public string ActionName => HouseType == AttendanceTypes.Hoh ? "Hoh" : "Foh";
 }
@@ -78,7 +75,5 @@ public class AttendanceSaveInput
 {
     public string HouseType { get; set; } = AttendanceTypes.Foh;
     public int StoreId { get; set; }
-    public int Year { get; set; }
-    public int Month { get; set; }
     public List<AttendanceEntry> Cells { get; set; } = [];
 }

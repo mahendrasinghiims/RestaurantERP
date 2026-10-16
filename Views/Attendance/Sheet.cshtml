@@ -9,6 +9,7 @@
 <div class="panel">
     <div class="panel-head">
         <h3>@AttendanceTypes.Title(Model.HouseType)</h3>
+        <span class="status-badge status-draft">@Model.WorkDate.ToString("dddd, dd MMM yyyy")</span>
     </div>
     <form method="get" asp-action="@Model.ActionName" class="row g-3 align-items-end">
         <div class="col-md-4">
@@ -23,12 +24,8 @@
                 <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
             }
         </div>
-        <div class="col-md-3">
-            <label class="form-label" for="period">Month</label>
-            <input id="period" name="period" type="month" class="form-control" value="@Model.Period" onchange="this.form.submit()" />
-        </div>
-        <div class="col-md-5">
-            <p class="text-muted mb-0">Enter payroll hours and meal hours for each employee and day. Employees appear here when their profile attendance type is @Model.HouseType.</p>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This sheet is for the entry date chosen on the dashboard. Enter payroll hours and meal hours for each @Model.HouseType employee on that date only.</p>
         </div>
     </form>
     @if (Model.StoreId > 0 && !Model.CanEdit)
@@ -55,8 +52,6 @@ else
         @Html.AntiForgeryToken()
         <input type="hidden" name="HouseType" value="@Model.HouseType" />
         <input type="hidden" name="StoreId" value="@Model.StoreId" />
-        <input type="hidden" name="Year" value="@Model.Year" />
-        <input type="hidden" name="Month" value="@Model.Month" />
 
         <div class="panel p-0">
             <div class="attendance-sheet">

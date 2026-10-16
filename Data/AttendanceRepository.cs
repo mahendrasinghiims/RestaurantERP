@@ -27,13 +27,12 @@ public class AttendanceRepository
         }).ToList();
     }
 
-    public async Task<IReadOnlyList<AttendanceEntry>> GetEntriesAsync(int storeId, string houseType, int year, int month)
+    public async Task<IReadOnlyList<AttendanceEntry>> GetEntriesAsync(int storeId, string houseType, DateTime workDate)
     {
         var table = await _sql.QueryAsync("dbo.usp_Attendance_Get",
             SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
             SqlHelper.P("@HouseType", houseType, SqlDbType.NVarChar, 10),
-            SqlHelper.P("@Year", year, SqlDbType.Int),
-            SqlHelper.P("@Month", month, SqlDbType.Int));
+            SqlHelper.P("@WorkDate", workDate.Date, SqlDbType.Date));
 
         return table.AsEnumerable().Select(row => new AttendanceEntry
         {
@@ -44,7 +43,7 @@ public class AttendanceRepository
         }).ToList();
     }
 
-    public async Task<(bool Success, string Message)> SaveAsync(AttendanceSaveInput input, int userId)
+    public async Task<(bool Success, string Message)> SaveAsync(AttendanceSaveInput input, int userId, DateTime workDate)
     {
         var payload = input.Cells
             .Where(cell => cell.PayrollHours.HasValue || cell.MealHours.HasValue)
@@ -62,8 +61,7 @@ public class AttendanceRepository
         [
             SqlHelper.P("@StoreId", input.StoreId, SqlDbType.Int),
             SqlHelper.P("@HouseType", input.HouseType, SqlDbType.NVarChar, 10),
-            SqlHelper.P("@Year", input.Year, SqlDbType.Int),
-            SqlHelper.P("@Month", input.Month, SqlDbType.Int),
+            SqlHelper.P("@WorkDate", workDate.Date, SqlDbType.Date),
             SqlHelper.P("@Entries", JsonSerializer.Serialize(payload), SqlDbType.NVarChar, -1),
             SqlHelper.P("@UserId", userId, SqlDbType.Int),
             success, message
