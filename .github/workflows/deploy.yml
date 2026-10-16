@@ -30,6 +30,7 @@ jobs:
   deploy:
     needs: build
     runs-on: windows-latest
+    environment: MSDEPLOY_URL
     steps:
       - name: Download publish output
         uses: actions/download-artifact@v4
