@@ -1,0 +1,128 @@
+@model DiscountSummaryPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Discount summary";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Discount summary</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This sheet is for the entry date chosen on the dashboard. Total discount is the sum of the amount columns.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">This discount summary cannot be edited with your current role.</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter the discount summary.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="discountForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel p-0">
+            <div class="sales-sheet discount-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col">Date</th>
+                            <th>25% Staff</th>
+                            <th>50% Staff</th>
+                            <th>100% Staff</th>
+                            <th>10% VIP</th>
+                            <th>15 and 25% Service PEI</th>
+                            <th>Manager Meal</th>
+                            <th>House Coupon</th>
+                            <th>Regional coupon</th>
+                            <th>FOH Waste Food</th>
+                            <th>Open discount</th>
+                            <th>RPI Pizza on me</th>
+                            <th>100% comp</th>
+                            <th>Liquor $</th>
+                            <th>Waste Liqr 100</th>
+                            <th>HOH Waste Food</th>
+                            <th>Total discount</th>
+                            <th>Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="day-col">@Model.SaleDate.ToString("d-MMM-yy", culture)</th>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.Staff25" value="@Money(Model.Entry.Staff25)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.Staff50" value="@Money(Model.Entry.Staff50)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.Staff100" value="@Money(Model.Entry.Staff100)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.Vip10" value="@Money(Model.Entry.Vip10)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.ServicePei" value="@Money(Model.Entry.ServicePei)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.ManagerMeal" value="@Money(Model.Entry.ManagerMeal)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.HouseCoupon" value="@Money(Model.Entry.HouseCoupon)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.RegionalCoupon" value="@Money(Model.Entry.RegionalCoupon)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.FohWasteFood" value="@Money(Model.Entry.FohWasteFood)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.OpenDiscount" value="@Money(Model.Entry.OpenDiscount)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.RpiPizzaOnMe" value="@Money(Model.Entry.RpiPizzaOnMe)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.Comp100" value="@Money(Model.Entry.Comp100)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.Liquor" value="@Money(Model.Entry.Liquor)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.WasteLiquor100" value="@Money(Model.Entry.WasteLiquor100)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input discount-input" inputmode="decimal" name="Entry.HohWasteFood" value="@Money(Model.Entry.HohWasteFood)" @readOnly /></td>
+                            <td class="calc-cell" id="discountTotal">@Model.Entry.TotalDiscount.ToString("0.00", culture)</td>
+                            <td><input class="form-control form-control-sm remark-input" name="Entry.Remarks" maxlength="500" value="@Model.Entry.Remarks" @readOnly /></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save discount summary</button>
+            </div>
+        }
+    </form>
+}
+
+@section Scripts {
+    <script>
+        function discountAmount(value) {
+            const number = parseFloat(String(value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function recalcDiscount() {
+            let total = 0;
+            document.querySelectorAll('.discount-input').forEach(function (input) {
+                if (input.value.trim() !== '') total += discountAmount(input.value);
+            });
+            const cell = document.getElementById('discountTotal');
+            if (cell) cell.textContent = (Math.round((total + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        document.querySelectorAll('.discount-input').forEach(function (input) {
+            input.addEventListener('input', recalcDiscount);
+        });
+        recalcDiscount();
+    </script>
+}

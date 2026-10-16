@@ -554,6 +554,7 @@ a:hover { color: var(--wine-dark); }
 .sales-sheet .ti-col, .sales-sheet .ti-cell { background: #fff3a0; }
 .sales-sheet tfoot th, .sales-sheet tfoot td { font-weight: 700; background: #f6efe6; }
 .sales-sheet tfoot .ti-cell { background: #ffe56a; }
+.discount-sheet .remark-input { min-width: 12rem; }
 .cash-sheet .money-input { width: 100%; min-width: 5.6rem; }
 .cash-sheet thead th { max-width: 7.5rem; white-space: normal; line-height: 1.15; }
 

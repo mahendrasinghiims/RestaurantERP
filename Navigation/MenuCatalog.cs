@@ -27,7 +27,8 @@ public static class MenuCatalog
         Group("eod", "EOD", "bi-moon-stars", 25,
         [
             Link("eod-invoice", "Invoice", "bi-receipt", "Eod", "Invoice", 10, AllRoles),
-            Link("eod-preparation", "EOD Preparation", "bi-clipboard-check", "Eod", "Preparation", 20, AllRoles)
+            Link("eod-preparation", "EOD Preparation", "bi-clipboard-check", "Eod", "Preparation", 20, AllRoles),
+            Link("eod-discount", "Discount summary", "bi-percent", "DiscountSummary", "Index", 30, AllRoles)
         ]),
         Group("attendance", "Attendance", "bi-calendar3", 27,
         [

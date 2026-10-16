@@ -32,6 +32,7 @@ builder.Services.AddScoped<CashReconciliationRepository>();
 builder.Services.AddScoped<AuditLogRepository>();
 builder.Services.AddScoped<MenuRepository>();
 builder.Services.AddScoped<EodRepository>();
+builder.Services.AddScoped<DiscountSummaryRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
 builder.Services.AddHttpClient<OneDriveUploader>(client =>
 {

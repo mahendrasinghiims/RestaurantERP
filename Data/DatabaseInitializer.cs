@@ -37,6 +37,7 @@ public class DatabaseInitializer
         await EnsureDailySalesAsync(app);
         await EnsureCashReconciliationAsync(app);
         await EnsureEntryDayAsync(app);
+        await EnsureDiscountSummaryAsync(app);
     }
 
     private async Task SeedLookupsAsync(string connectionString)
@@ -236,6 +237,25 @@ public class DatabaseInitializer
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Entry day save procedures were not applied.");
+        }
+    }
+
+    private async Task EnsureDiscountSummaryAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "11_DiscountSummary.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Discount summary script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Discount summary schema was not applied.");
         }
     }
 

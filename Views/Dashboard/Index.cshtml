@@ -43,7 +43,7 @@
     </form>
     @if (entryDate is null)
     {
-        <p class="text-muted mt-3 mb-0">Choose the date before opening Daily sales, Cash reconciliation, or Attendance. Those forms stay on that date.</p>
+        <p class="text-muted mt-3 mb-0">Choose the date before opening Daily sales, Cash reconciliation, Attendance, or Discount summary. Those forms stay on that date.</p>
     }
     else
     {
@@ -54,6 +54,7 @@
             <a asp-controller="CashReconciliation" asp-action="Index" asp-route-storeId="@ViewBag.EntryStoreId">Open cash reconciliation</a>
             <a asp-controller="Attendance" asp-action="Foh" asp-route-storeId="@ViewBag.EntryStoreId">FOH attendance</a>
             <a asp-controller="Attendance" asp-action="Hoh" asp-route-storeId="@ViewBag.EntryStoreId">HOH attendance</a>
+            <a asp-controller="DiscountSummary" asp-action="Index" asp-route-storeId="@ViewBag.EntryStoreId">Discount summary</a>
         </div>
         @if (!salesEntered || !cashEntered)
         {

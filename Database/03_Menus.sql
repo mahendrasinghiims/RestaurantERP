@@ -135,11 +135,16 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE MenuKey = N'eod-preparation')
     VALUES (NULL, N'eod-preparation', N'EOD Preparation', N'bi-clipboard-check', N'Eod', N'Preparation', 20);
 GO
 
+IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE MenuKey = N'eod-discount')
+    INSERT INTO dbo.Menus (ParentMenuId, MenuKey, Title, Icon, ControllerName, ActionName, SortOrder)
+    VALUES (NULL, N'eod-discount', N'Discount summary', N'bi-percent', N'DiscountSummary', N'Index', 30);
+GO
+
 UPDATE child
 SET ParentMenuId = parent.MenuId
 FROM dbo.Menus child
 INNER JOIN dbo.Menus parent ON parent.MenuKey = N'eod'
-WHERE child.MenuKey IN (N'eod-invoice', N'eod-preparation')
+WHERE child.MenuKey IN (N'eod-invoice', N'eod-preparation', N'eod-discount')
   AND ISNULL(child.ParentMenuId, 0) <> parent.MenuId;
 GO
 
@@ -147,7 +152,7 @@ INSERT INTO dbo.MenuRoles (MenuId, RoleCode)
 SELECT m.MenuId, r.RoleCode
 FROM dbo.Menus m
 INNER JOIN dbo.Roles r ON r.RoleCode IN (N'DEO', N'SSVR', N'AUDITOR', N'ADMIN', N'SUPERADMIN')
-WHERE m.MenuKey IN (N'eod-invoice', N'eod-preparation')
+WHERE m.MenuKey IN (N'eod-invoice', N'eod-preparation', N'eod-discount')
   AND NOT EXISTS (
       SELECT 1
       FROM dbo.MenuRoles mr
