@@ -1,0 +1,163 @@
+@model AttendanceSheetPage
+@using System.Globalization
+@{
+    ViewData["Title"] = AttendanceTypes.Title(Model.HouseType);
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>@AttendanceTypes.Title(Model.HouseType)</h3>
+    </div>
+    <form method="get" asp-action="@Model.ActionName" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+                <input type="hidden" name="storeId" value="@Model.StoreId" />
+            }
+            else
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="period">Month</label>
+            <input id="period" name="period" type="month" class="form-control" value="@Model.Period" onchange="this.form.submit()" />
+        </div>
+        <div class="col-md-5">
+            <p class="text-muted mb-0">Enter payroll hours and meal hours for each employee and day. Employees appear here when their profile attendance type is @Model.HouseType.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">This attendance sheet cannot be edited with your current role.</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter attendance.</p>
+    </div>
+}
+else if (Model.Employees.Count == 0)
+{
+    <div class="panel">
+        <p class="mb-0">No @Model.HouseType employees are assigned to this store. Set <strong>Attendance type</strong> to @Model.HouseType on the employee profile.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="attendanceForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="HouseType" value="@Model.HouseType" />
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+        <input type="hidden" name="Year" value="@Model.Year" />
+        <input type="hidden" name="Month" value="@Model.Month" />
+
+        <div class="panel p-0">
+            <div class="attendance-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col" rowspan="2">Days</th>
+                            <th class="hours-head" colspan="@Model.Employees.Count">@AttendanceTypes.PayrollHeading(Model.HouseType)</th>
+                            <th class="meal-head" colspan="@Model.Employees.Count">Meal hours</th>
+                        </tr>
+                        <tr>
+                            @foreach (var employee in Model.Employees)
+                            {
+                                <th class="emp-head">
+                                    <span>@employee.SheetName</span>
+                                    <small>@employee.EmployeeCode</small>
+                                </th>
+                            }
+                            @foreach (var employee in Model.Employees)
+                            {
+                                <th class="emp-head meal-head">
+                                    <span>@employee.SheetName</span>
+                                    <small>@employee.EmployeeCode</small>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in Model.Days)
+                        {
+                            <tr>
+                                <th class="day-col">@day.WorkDate.ToString("d-MMM", culture)</th>
+                                @foreach (var cell in day.Cells)
+                                {
+                                    <td>
+                                        <input type="hidden" name="Cells[@cell.Index].UserId" value="@cell.UserId" />
+                                        <input type="hidden" name="Cells[@cell.Index].WorkDate" value="@day.WorkDate.ToString("yyyy-MM-dd")" />
+                                        <input class="form-control form-control-sm hour-input" inputmode="decimal" name="Cells[@cell.Index].PayrollHours" value="@Format(cell.PayrollHours)" data-kind="payroll" data-user="@cell.UserId" @readOnly />
+                                    </td>
+                                }
+                                @foreach (var cell in day.Cells)
+                                {
+                                    <td>
+                                        <input class="form-control form-control-sm hour-input" inputmode="decimal" name="Cells[@cell.Index].MealHours" value="@Format(cell.MealHours)" data-kind="meal" data-user="@cell.UserId" @readOnly />
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th class="day-col">Total</th>
+                            @foreach (var employee in Model.Employees)
+                            {
+                                <td class="hour-total" data-total="payroll-@employee.UserId">0.00</td>
+                            }
+                            @foreach (var employee in Model.Employees)
+                            {
+                                <td class="hour-total" data-total="meal-@employee.UserId">0.00</td>
+                            }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save attendance</button>
+            </div>
+        }
+    </form>
+}
+
+@functions {
+    private static string Format(decimal? hours)
+        => hours.HasValue ? hours.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
+}
+
+@section Scripts {
+    <script>
+        function attendanceTotal(kind, userId) {
+            let total = 0;
+            document.querySelectorAll('input[data-kind="' + kind + '"][data-user="' + userId + '"]').forEach(function (input) {
+                const value = parseFloat(input.value);
+                if (!isNaN(value)) total += value;
+            });
+            const cell = document.querySelector('[data-total="' + kind + '-' + userId + '"]');
+            if (cell) cell.textContent = total.toFixed(2);
+        }
+        function refreshTotals() {
+            document.querySelectorAll('.hour-input').forEach(function (input) {
+                attendanceTotal(input.dataset.kind, input.dataset.user);
+            });
+        }
+        document.querySelectorAll('.hour-input').forEach(function (input) {
+            input.addEventListener('input', function () {
+                attendanceTotal(input.dataset.kind, input.dataset.user);
+            });
+        });
+        refreshTotals();
+    </script>
+}

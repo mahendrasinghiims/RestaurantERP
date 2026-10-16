@@ -1,0 +1,38 @@
+@model IEnumerable<Store>
+@{
+    ViewData["Title"] = "Stores";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Outlets</h3>
+        <a class="btn btn-gold" asp-action="Create">Add store</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>City</th>
+                    <th>Address</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var store in Model)
+            {
+                <tr>
+                    <td>@store.StoreCode</td>
+                    <td>@store.StoreName</td>
+                    <td>@store.City</td>
+                    <td>@store.Address</td>
+                    <td>@(store.IsActive ? "Active" : "Inactive")</td>
+                    <td class="text-end"><a asp-action="Edit" asp-route-id="@store.StoreId">Edit</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,135 @@
+@model DailyReport
+@{
+    ViewData["Title"] = Model.ReportId == 0 ? "New daily report" : "Edit daily report";
+    var canEdit = ViewBag.CanEdit as bool? ?? false;
+}
+
+<form asp-action="Edit" method="post" id="reportForm">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    <input type="hidden" asp-for="ReportId" />
+
+    <div class="panel">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="StoreId" class="form-label"></label>
+                <select asp-for="StoreId" class="form-select" asp-items="ViewBag.Stores" disabled="@(!canEdit)"></select>
+                @if (!canEdit)
+                {
+                    <input type="hidden" asp-for="StoreId" />
+                }
+            </div>
+            <div class="col-md-4">
+                <label asp-for="ReportDate" class="form-label"></label>
+                <input asp-for="ReportDate" class="form-control" readonly="@(!canEdit)" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Status</label>
+                <div>
+                    @if (Model.ReportId == 0)
+                    {
+                        <span class="status-badge status-draft">Draft</span>
+                    }
+                    else
+                    {
+                        <span class="status-badge status-@Model.Status.ToLowerInvariant()">@Model.Status</span>
+                        if (Model.IsLocked)
+                        {
+                            <span class="ms-2 text-muted"><i class="bi bi-lock-fill"></i> Locked</span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+        @if (Model.IsLocked && User.IsInRole(RoleCodes.SuperAdmin))
+        {
+            <div class="alert alert-warning mt-3 mb-0">This date is consolidated. Super Admin changes are written to the audit trail.</div>
+        }
+        else if (!canEdit)
+        {
+            <div class="alert alert-info mt-3 mb-0">This report cannot be edited with your current role or workflow status.</div>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="panel">
+                <h3>Sales</h3>
+                <fieldset @(canEdit ? null : "disabled")>
+                    <div class="row g-3">
+                        <div class="col-6"><label asp-for="GuestCount" class="form-label"></label><input asp-for="GuestCount" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="DineInSales" class="form-label"></label><input asp-for="DineInSales" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="TakeawaySales" class="form-label"></label><input asp-for="TakeawaySales" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="DeliverySales" class="form-label"></label><input asp-for="DeliverySales" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="OtherSales" class="form-label"></label><input asp-for="OtherSales" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="DiscountAmount" class="form-label"></label><input asp-for="DiscountAmount" class="form-control" /></div>
+                        <div class="col-6"><label asp-for="ComplimentaryAmount" class="form-label"></label><input asp-for="ComplimentaryAmount" class="form-control" /></div>
+                    </div>
+                </fieldset>
+                <div class="total-strip mt-3">Total sales <strong id="totalSales">0.00</strong></div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="panel">
+                <h3>Collections & cash</h3>
+                <fieldset @(canEdit ? null : "disabled")>
+                    <div class="row g-3">
+                        <div class="col-6"><label asp-for="OpeningCash" class="form-label"></label><input asp-for="OpeningCash" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="CashCollected" class="form-label"></label><input asp-for="CashCollected" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="CardCollected" class="form-label"></label><input asp-for="CardCollected" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="UpiCollected" class="form-label"></label><input asp-for="UpiCollected" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="OtherCollected" class="form-label"></label><input asp-for="OtherCollected" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="PettyExpenses" class="form-label"></label><input asp-for="PettyExpenses" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="ClosingCash" class="form-label"></label><input asp-for="ClosingCash" class="form-control calc-input" /></div>
+                    </div>
+                </fieldset>
+                <div class="total-strip mt-3">
+                    Total collections <strong id="totalCollected">0.00</strong>
+                    <span class="ms-3">Expected closing <strong id="expectedClosing">0.00</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Remarks" class="form-label"></label>
+                <textarea asp-for="Remarks" class="form-control" rows="3" readonly="@(!canEdit)"></textarea>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="DeoRemarks" class="form-label"></label>
+                <textarea asp-for="DeoRemarks" class="form-control" rows="3" readonly="@(!canEdit || !User.IsInAnyRole(RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))"></textarea>
+            </div>
+        </div>
+        @if (canEdit)
+        {
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-gold">Save report</button>
+                <a class="btn btn-outline-dark" asp-action="Index">Cancel</a>
+            </div>
+        }
+        else if (Model.ReportId > 0)
+        {
+            <div class="mt-4">
+                <a class="btn btn-outline-dark" asp-action="Details" asp-route-id="@Model.ReportId">Open details</a>
+            </div>
+        }
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function num(id) { return parseFloat(document.getElementById(id)?.value || '0') || 0; }
+        function recalc() {
+            const sales = num('DineInSales') + num('TakeawaySales') + num('DeliverySales') + num('OtherSales');
+            const collected = num('CashCollected') + num('CardCollected') + num('UpiCollected') + num('OtherCollected');
+            const expected = num('OpeningCash') + num('CashCollected') - num('PettyExpenses');
+            document.getElementById('totalSales').textContent = sales.toFixed(2);
+            document.getElementById('totalCollected').textContent = collected.toFixed(2);
+            document.getElementById('expectedClosing').textContent = expected.toFixed(2);
+        }
+        document.querySelectorAll('.calc-input').forEach(el => el.addEventListener('input', recalc));
+        recalc();
+    </script>
+}

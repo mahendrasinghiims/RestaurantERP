@@ -1,0 +1,114 @@
+@model DailySalesPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Daily sales";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Daily sales</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This form is for the entry date chosen on the dashboard. Save daily sales and cash reconciliation before choosing another date.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">This daily sales form cannot be edited with your current role.</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter daily sales.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="dailySalesForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel">
+            <h3>Sales</h3>
+            <fieldset @(Model.CanEdit ? null : "disabled")>
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">FOC</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Foc" value="@Money(Model.Entry.Foc)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">DRA</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Dra" value="@Money(Model.Entry.Dra)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">BE</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Be" value="@Money(Model.Entry.Be)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">WII</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Wii" value="@Money(Model.Entry.Wii)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">LIQU</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Liqu" value="@Money(Model.Entry.Liqu)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">RETA</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Reta" value="@Money(Model.Entry.Reta)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">NON FEE</label><input class="form-control sales-input" inputmode="decimal" name="Entry.NonFee" value="@Money(Model.Entry.NonFee)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">APRV PROM</label><input class="form-control sales-input" inputmode="decimal" name="Entry.AprvProm" value="@Money(Model.Entry.AprvProm)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">DELIVE</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Delive" value="@Money(Model.Entry.Delive)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">Unassign</label><input class="form-control sales-input" inputmode="decimal" name="Entry.Unassign" value="@Money(Model.Entry.Unassign)" @readOnly /></div>
+                </div>
+            </fieldset>
+            <div class="total-strip mt-3">Net Sal <strong id="netSal">0.00</strong></div>
+        </div>
+
+        <div class="panel">
+            <h3>G, L and P</h3>
+            <fieldset @(Model.CanEdit ? null : "disabled")>
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">G</label><input class="form-control ti-input" inputmode="decimal" name="Entry.G" value="@Money(Model.Entry.G)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">L</label><input class="form-control ti-input" inputmode="decimal" name="Entry.L" value="@Money(Model.Entry.L)" @readOnly /></div>
+                    <div class="col-md-3"><label class="form-label">P</label><input class="form-control ti-input" inputmode="decimal" name="Entry.P" value="@Money(Model.Entry.P)" @readOnly /></div>
+                </div>
+            </fieldset>
+            <div class="total-strip mt-3">Total TI <strong id="totalTi">0.00</strong></div>
+            @if (Model.CanEdit)
+            {
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-gold">Save daily sales</button>
+                    <a class="btn btn-outline-dark" asp-controller="CashReconciliation" asp-action="Index" asp-route-storeId="@Model.StoreId">Cash reconciliation</a>
+                </div>
+            }
+        </div>
+    </form>
+}
+
+@section Scripts {
+    <script>
+        function salesAmount(value) {
+            const number = parseFloat(String(value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function salesText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function sumInputs(selector) {
+            let total = 0;
+            document.querySelectorAll(selector).forEach(function (input) {
+                if (input.value.trim() !== '') total += salesAmount(input.value);
+            });
+            return total;
+        }
+        function recalcDailySales() {
+            document.getElementById('netSal').textContent = salesText(sumInputs('.sales-input'));
+            document.getElementById('totalTi').textContent = salesText(sumInputs('.ti-input'));
+        }
+        document.querySelectorAll('.sales-input, .ti-input').forEach(function (input) {
+            input.addEventListener('input', recalcDailySales);
+        });
+        recalcDailySales();
+    </script>
+}

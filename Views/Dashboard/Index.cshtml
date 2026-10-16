@@ -1,0 +1,168 @@
+@model DashboardStats
+@{
+    ViewData["Title"] = "Dashboard";
+    var role = (string)ViewBag.RoleCode;
+}
+
+@{
+    DateTime? entryDate = ViewBag.EntryDate == null ? null : (DateTime)ViewBag.EntryDate;
+    var salesEntered = ViewBag.SalesEntered == null ? false : (bool)ViewBag.SalesEntered;
+    var cashEntered = ViewBag.CashEntered == null ? false : (bool)ViewBag.CashEntered;
+    var entryStoreLocked = ViewBag.EntryStoreLocked == null ? false : (bool)ViewBag.EntryStoreLocked;
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Data entry date</h3>
+        @if (entryDate is not null)
+        {
+            <span class="status-badge status-draft">@entryDate.Value.ToString("dddd, dd MMM yyyy")</span>
+        }
+    </div>
+    <form method="post" asp-action="SetEntryDate" class="row g-3 align-items-end">
+        @Html.AntiForgeryToken()
+        <div class="col-md-4">
+            <label class="form-label" for="entryDate">Date</label>
+            <input id="entryDate" name="entryDate" type="date" class="form-control" required value="@((entryDate ?? DateTime.Today).ToString("yyyy-MM-dd"))" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (entryStoreLocked)
+            {
+                <input class="form-control" value="@(ViewBag.EntryStoreName ?? ViewBag.StoreName ?? "No store")" readonly />
+                <input type="hidden" name="storeId" value="@ViewBag.EntryStoreId" />
+            }
+            else
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.EntryStores"></select>
+            }
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-gold">@(entryDate is null ? "Start data entry" : "Change entry date")</button>
+        </div>
+    </form>
+    @if (entryDate is null)
+    {
+        <p class="text-muted mt-3 mb-0">Choose the date before opening Daily sales or Cash reconciliation. Both forms stay on that date.</p>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-3 align-items-center mt-3">
+            <span>Daily sales: <strong>@(salesEntered ? "Saved" : "Not entered")</strong></span>
+            <span>Cash reconciliation: <strong>@(cashEntered ? "Saved" : "Not entered")</strong></span>
+            <a asp-controller="DailySales" asp-action="Index" asp-route-storeId="@ViewBag.EntryStoreId">Open daily sales</a>
+            <a asp-controller="CashReconciliation" asp-action="Index" asp-route-storeId="@ViewBag.EntryStoreId">Open cash reconciliation</a>
+        </div>
+        @if (!salesEntered || !cashEntered)
+        {
+            <div class="alert alert-warning mt-3 mb-0">Save both forms for this date before choosing another date.</div>
+        }
+    }
+</div>
+
+<section class="welcome-banner">
+    <div>
+        <p class="eyebrow">Good day</p>
+        <h2>Welcome back, @ViewBag.FullName</h2>
+        <p>
+            You are signed in as <strong>@ViewBag.RoleName</strong>
+            @if (!string.IsNullOrWhiteSpace(ViewBag.StoreName as string))
+            {
+                <text> for @ViewBag.StoreName</text>
+            }
+            .
+        </p>
+    </div>
+    @if (role is RoleCodes.Ssvr or RoleCodes.Deo or RoleCodes.Admin or RoleCodes.SuperAdmin)
+    {
+        <a class="btn btn-gold" asp-controller="DailyReport" asp-action="Create">
+            <i class="bi bi-plus-lg me-1"></i> New daily report
+        </a>
+    }
+</section>
+
+<div class="stat-grid">
+    <article class="stat-card">
+        <span>Today's sales</span>
+        <strong>@Model.TodaySales.ToString("N2")</strong>
+        <small>@Model.TodayReports report(s) for today</small>
+    </article>
+    <article class="stat-card">
+        <span>Today's collections</span>
+        <strong>@Model.TodayCollections.ToString("N2")</strong>
+        <small>Cash, card, UPI and other</small>
+    </article>
+    <article class="stat-card">
+        <span>This week's sales</span>
+        <strong>@Model.WeekSales.ToString("N2")</strong>
+        <small>From the start of the week</small>
+    </article>
+    <article class="stat-card accent">
+        <span>Awaiting action</span>
+        <strong>
+            @(role switch
+            {
+                RoleCodes.Ssvr => Model.DraftCount,
+                RoleCodes.Deo => Model.DraftCount + Model.SubmittedCount,
+                RoleCodes.Auditor => Model.VerifiedCount,
+                _ => Model.AuditedCount
+            })
+        </strong>
+        <small>
+            @(role switch
+            {
+                RoleCodes.Ssvr => "Draft reports to submit",
+                RoleCodes.Deo => "Draft / submitted reports to verify",
+                RoleCodes.Auditor => "Verified reports to audit",
+                _ => "Audited reports to consolidate"
+            })
+        </small>
+    </article>
+</div>
+
+<div class="pipeline">
+    <div><span>Draft</span><strong>@Model.DraftCount</strong></div>
+    <div><span>Submitted</span><strong>@Model.SubmittedCount</strong></div>
+    <div><span>Verified</span><strong>@Model.VerifiedCount</strong></div>
+    <div><span>Audited</span><strong>@Model.AuditedCount</strong></div>
+    <div><span>Consolidated</span><strong>@Model.ConsolidatedCount</strong></div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Recent daily reports</h3>
+        <a asp-controller="DailyReport" asp-action="Index">View all</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Store</th>
+                    <th>Status</th>
+                    <th class="text-end">Sales</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (!Model.RecentReports.Any())
+            {
+                <tr><td colspan="5" class="text-center text-muted py-4">No reports yet. Create today's entry to begin.</td></tr>
+            }
+            else
+            {
+                foreach (var item in Model.RecentReports)
+                {
+                    <tr>
+                        <td>@item.ReportDate.ToString("dd MMM yyyy")</td>
+                        <td>@item.StoreName</td>
+                        <td><span class="status-badge status-@item.Status.ToLowerInvariant()">@item.Status</span></td>
+                        <td class="text-end">@item.TotalSales.ToString("N2")</td>
+                        <td class="text-end"><a asp-controller="DailyReport" asp-action="Details" asp-route-id="@item.ReportId">Open</a></td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

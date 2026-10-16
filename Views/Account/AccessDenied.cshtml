@@ -1,0 +1,10 @@
+@{
+    ViewData["Title"] = "Access denied";
+}
+
+<div class="empty-state">
+    <i class="bi bi-shield-lock"></i>
+    <h2>You do not have permission for this page.</h2>
+    <p>Your role is <strong>@User.GetRoleName()</strong>. Ask an administrator if you need additional access.</p>
+    <a class="btn btn-gold" asp-controller="Dashboard" asp-action="Index">Back to dashboard</a>
+</div>

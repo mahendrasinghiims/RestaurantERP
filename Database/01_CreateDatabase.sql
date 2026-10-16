@@ -1,0 +1,5 @@
+IF DB_ID(N'RestaurantERP') IS NULL
+BEGIN
+    CREATE DATABASE [RestaurantERP];
+END
+GO

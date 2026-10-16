@@ -1,0 +1,88 @@
+@model CashReconciliationPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Cash reconciliation";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    var salesFields = CashReconFields.All.Take(12).ToList();
+    var depositFields = CashReconFields.All.Skip(12).ToList();
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Cash reconciliation</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This form is for the entry date chosen on the dashboard. Save daily sales and cash reconciliation before choosing another date.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">This cash reconciliation form cannot be edited with your current role.</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter cash reconciliation.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel">
+            <h3>Sales</h3>
+            <fieldset @(Model.CanEdit ? null : "disabled")>
+                <div class="row g-3">
+                    @foreach (var field in salesFields)
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label">@field.Label</label>
+                            <input class="form-control" inputmode="decimal" name="Entry.@(field.Key)" value="@Money(field.Get(Model.Entry))" @readOnly />
+                        </div>
+                    }
+                </div>
+            </fieldset>
+        </div>
+
+        <div class="panel">
+            <h3>Deposits and adjustments</h3>
+            <fieldset @(Model.CanEdit ? null : "disabled")>
+                <div class="row g-3">
+                    @foreach (var field in depositFields)
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label">@field.Label</label>
+                            <input class="form-control" inputmode="decimal" name="Entry.@(field.Key)" value="@Money(field.Get(Model.Entry))" @readOnly />
+                        </div>
+                    }
+                </div>
+            </fieldset>
+            @if (Model.CanEdit)
+            {
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-gold">Save cash reconciliation</button>
+                    <a class="btn btn-outline-dark" asp-controller="DailySales" asp-action="Index" asp-route-storeId="@Model.StoreId">Daily sales</a>
+                </div>
+            }
+        </div>
+    </form>
+}

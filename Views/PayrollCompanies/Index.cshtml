@@ -1,0 +1,40 @@
+@model IEnumerable<PayrollCompany>
+@{
+    ViewData["Title"] = "Payroll companies";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Payroll companies</h3>
+        <a class="btn btn-gold" asp-action="Create">Add company</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>City</th>
+                    <th>Province</th>
+                    <th>Phone</th>
+                    <th>GST</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var company in Model)
+            {
+                <tr>
+                    <td>@company.CompanyCode</td>
+                    <td>@company.CompanyName</td>
+                    <td>@company.City</td>
+                    <td>@company.Province</td>
+                    <td>@company.Phone</td>
+                    <td>@company.GstNumber</td>
+                    <td class="text-end"><a asp-action="Edit" asp-route-id="@company.CompanyId">Edit</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

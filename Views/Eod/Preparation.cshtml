@@ -1,0 +1,172 @@
+@model EodPreparationPage
+@{
+    ViewData["Title"] = "EOD Preparation";
+    var dateValue = Model.EodDate.ToString("yyyy-MM-dd");
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>EOD Preparation</h3>
+        @if (Model.IsLocked)
+        {
+            <span class="text-muted"><i class="bi bi-lock-fill"></i> Locked</span>
+        }
+    </div>
+    <form method="get" asp-action="Preparation" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+                <input type="hidden" name="storeId" value="@Model.StoreId" />
+            }
+            else
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="eodDate">Date</label>
+            <input id="eodDate" name="eodDate" type="date" class="form-control" value="@dateValue" onchange="this.form.submit()" />
+        </div>
+        <div class="col-md-5">
+            <p class="text-muted mb-0">Choose a report type, attach its file, and repeat for each report. Use X to remove a file. Save records the sale total for this date.</p>
+        </div>
+    </form>
+    @if (Model.IsLocked && User.IsInRole(RoleCodes.SuperAdmin))
+    {
+        <div class="alert alert-warning mt-3 mb-0">This date is locked. Super Admin changes are written to the audit trail.</div>
+    }
+    else if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">This EOD cannot be edited with your current role.</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to prepare the end of day.</p>
+    </div>
+}
+else
+{
+    <form id="eodSave" asp-action="Save" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+        <input type="hidden" name="EodDate" value="@dateValue" />
+    </form>
+
+    <div class="panel">
+        <div class="eod-report-head">
+            <label class="form-check-label text-nowrap" for="NoSale">
+                <input class="form-check-input" type="checkbox" id="NoSale" name="NoSale" value="true" form="eodSave" @(Model.NoSale ? "checked" : null) @(Model.CanEdit ? null : "disabled") />
+                No sale
+            </label>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:4rem">SNo</th>
+                        <th>EOD File Name</th>
+                        <th>Physical File Name</th>
+                        <th>Remarks</th>
+                        <th style="width:6rem">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var row = 1;
+                    }
+                    @foreach (var item in Model.Files)
+                    {
+                        <tr>
+                            <td>@row</td>
+                            <td>@item.SaleLink</td>
+                            <td><a asp-action="Download" asp-route-id="@item.EodFileId" target="_blank">@item.PhysicalName</a></td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Description) ? "" : item.Description)</td>
+                            <td>
+                                @if (Model.CanEdit)
+                                {
+                                    <form asp-action="DeleteFile" method="post" onsubmit="return confirm('Are you sure you want to remove this file?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.EodFileId" />
+                                        <input type="hidden" name="storeId" value="@Model.StoreId" />
+                                        <input type="hidden" name="eodDate" value="@dateValue" />
+                                        <button type="submit" class="eod-remove" title="Remove">X</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                        row++;
+                    }
+                    @if (Model.CanEdit)
+                    {
+                        <tr class="eod-attach-row">
+                            <td></td>
+                            <td>
+                                <select name="ReportType" class="form-select" form="eodAttach" required>
+                                    @foreach (var report in EodReportCatalog.All)
+                                    {
+                                        <option value="@report">@report</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <input type="file" name="file" class="form-control" form="eodAttach" required />
+                            </td>
+                            <td>
+                                <input type="text" name="Description" class="form-control" form="eodAttach" maxlength="500" />
+                            </td>
+                            <td>
+                                <button type="submit" class="btn btn-success" form="eodAttach">Attach</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.CanEdit)
+        {
+            <form id="eodAttach" asp-action="Attach" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="StoreId" value="@Model.StoreId" />
+                <input type="hidden" name="EodDate" value="@dateValue" />
+            </form>
+        }
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="panel">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="TotalSale">Total sale <span class="text-danger">*</span></label>
+                    <input id="TotalSale" name="TotalSale" class="form-control text-end" inputmode="decimal" form="eodSave" value="@Model.TotalSale.ToString("0.00")" @(Model.CanEdit ? null : "readonly") />
+                    <span class="text-danger" asp-validation-for="TotalSale"></span>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="GeneralComment">General comment</label>
+                    <textarea id="GeneralComment" name="GeneralComment" class="form-control" rows="2" maxlength="1000" form="eodSave" @(Model.CanEdit ? null : "readonly")>@Model.GeneralComment</textarea>
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="DocumentsDeclared" name="DocumentsDeclared" value="true" form="eodSave" @(Model.DocumentsDeclared ? "checked" : null) @(Model.CanEdit ? null : "disabled") />
+                        <label class="form-check-label" for="DocumentsDeclared">I declare that all relevant documents have been scanned and placed on cloud for data entry of EOD.</label>
+                    </div>
+                    <span class="text-danger" asp-validation-for="DocumentsDeclared"></span>
+                </div>
+            </div>
+            @if (Model.CanEdit)
+            {
+                <div class="mt-4 d-flex align-items-center gap-3">
+                    <button type="submit" class="btn btn-gold" form="eodSave">Save</button>
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="IsFailure" name="IsFailure" value="true" form="eodSave" @(Model.IsFailure ? "checked" : null) />
+                        <label class="form-check-label" for="IsFailure">EOD failure</label>
+                    </div>
+                </div>
+            }
+        </div>
+}

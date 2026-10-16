@@ -1,0 +1,78 @@
+@model IEnumerable<DailyReport>
+@{
+    ViewData["Title"] = "Daily reports";
+}
+
+<div class="panel">
+    <form method="get" class="filter-bar">
+        <div>
+            <label class="form-label">Store</label>
+            <select name="storeId" class="form-select" asp-items="ViewBag.Stores">
+                <option value="">All stores</option>
+            </select>
+        </div>
+        <div>
+            <label class="form-label">From</label>
+            <input type="date" name="fromDate" value="@ViewBag.FromDate" class="form-control" />
+        </div>
+        <div>
+            <label class="form-label">To</label>
+            <input type="date" name="toDate" value="@ViewBag.ToDate" class="form-control" />
+        </div>
+        <div>
+            <label class="form-label">Status</label>
+            <select name="status" class="form-select" asp-items="ViewBag.Statuses">
+                <option value="">All statuses</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-outline-dark" type="submit">Filter</button>
+            @if (User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
+            {
+                <a class="btn btn-gold" asp-action="Create">New report</a>
+            }
+        </div>
+    </form>
+</div>
+
+<div class="panel">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Store</th>
+                    <th>Guests</th>
+                    <th class="text-end">Sales</th>
+                    <th class="text-end">Collections</th>
+                    <th>Status</th>
+                    <th>Entered by</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.ReportDate.ToString("dd MMM yyyy")</td>
+                    <td>@item.StoreName</td>
+                    <td>@item.GuestCount</td>
+                    <td class="text-end">@item.TotalSales.ToString("N2")</td>
+                    <td class="text-end">@item.TotalCollected.ToString("N2")</td>
+                    <td><span class="status-badge status-@item.Status.ToLowerInvariant()">@item.Status</span> @if (item.IsLocked) { <i class="bi bi-lock-fill text-muted" title="Locked"></i> }</td>
+                    <td>@item.EnteredByName</td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@item.ReportId">View</a>
+                        <span class="mx-1 text-muted">·</span>
+                        <a asp-action="Edit" asp-route-id="@item.ReportId">Edit</a>
+                    </td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="8" class="text-center text-muted py-4">No reports match these filters.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

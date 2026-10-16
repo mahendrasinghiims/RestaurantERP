@@ -1,0 +1,94 @@
+@model DailyReport
+@{
+    ViewData["Title"] = $"Report · {Model.StoreName} · {Model.ReportDate:dd MMM yyyy}";
+    var role = User.GetRoleCode();
+}
+
+<div class="panel">
+    <div class="d-flex flex-wrap justify-content-between gap-3">
+        <div>
+            <h2 class="h4 mb-1">@Model.StoreName</h2>
+            <p class="mb-0 text-muted">@Model.ReportDate.ToString("dddd, dd MMMM yyyy")</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="status-badge status-@Model.Status.ToLowerInvariant()">@Model.Status</span>
+            @if (Model.IsLocked)
+            {
+                <span class="text-muted"><i class="bi bi-lock-fill"></i> Locked</span>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-3"><div class="stat-card"><span>Total sales</span><strong>@Model.TotalSales.ToString("N2")</strong></div></div>
+    <div class="col-md-3"><div class="stat-card"><span>Collections</span><strong>@Model.TotalCollected.ToString("N2")</strong></div></div>
+    <div class="col-md-3"><div class="stat-card"><span>Guests</span><strong>@Model.GuestCount</strong></div></div>
+    <div class="col-md-3"><div class="stat-card"><span>Closing cash</span><strong>@Model.ClosingCash.ToString("N2")</strong><small>Expected @Model.ExpectedClosingCash.ToString("N2")</small></div></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-7">
+        <div class="panel">
+            <h3>Figures</h3>
+            <dl class="detail-grid">
+                <div><dt>Dine-in</dt><dd>@Model.DineInSales.ToString("N2")</dd></div>
+                <div><dt>Takeaway</dt><dd>@Model.TakeawaySales.ToString("N2")</dd></div>
+                <div><dt>Delivery</dt><dd>@Model.DeliverySales.ToString("N2")</dd></div>
+                <div><dt>Other sales</dt><dd>@Model.OtherSales.ToString("N2")</dd></div>
+                <div><dt>Cash</dt><dd>@Model.CashCollected.ToString("N2")</dd></div>
+                <div><dt>Card</dt><dd>@Model.CardCollected.ToString("N2")</dd></div>
+                <div><dt>UPI</dt><dd>@Model.UpiCollected.ToString("N2")</dd></div>
+                <div><dt>Other collections</dt><dd>@Model.OtherCollected.ToString("N2")</dd></div>
+                <div><dt>Opening cash</dt><dd>@Model.OpeningCash.ToString("N2")</dd></div>
+                <div><dt>Petty expenses</dt><dd>@Model.PettyExpenses.ToString("N2")</dd></div>
+                <div><dt>Discounts</dt><dd>@Model.DiscountAmount.ToString("N2")</dd></div>
+                <div><dt>Complimentary</dt><dd>@Model.ComplimentaryAmount.ToString("N2")</dd></div>
+            </dl>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel">
+            <h3>Workflow</h3>
+            <ol class="timeline">
+                <li class="done"><strong>Entered</strong><span>@Model.EnteredByName · @Model.EnteredAt.ToLocalTime().ToString("dd MMM HH:mm")</span></li>
+                <li class="@(Model.VerifiedAt.HasValue ? "done" : null)"><strong>DEO verified</strong><span>@(Model.VerifiedByName ?? "Pending")</span></li>
+                <li class="@(Model.AuditedAt.HasValue ? "done" : null)"><strong>Audited</strong><span>@(Model.AuditedByName ?? "Pending")</span></li>
+                <li class="@(Model.ConsolidatedAt.HasValue ? "done" : null)"><strong>Consolidated</strong><span>@(Model.ConsolidatedByName ?? "Pending")</span></li>
+            </ol>
+            @if (!string.IsNullOrWhiteSpace(Model.Remarks)) { <p><strong>SSVR remarks:</strong> @Model.Remarks</p> }
+            @if (!string.IsNullOrWhiteSpace(Model.DeoRemarks)) { <p><strong>DEO remarks:</strong> @Model.DeoRemarks</p> }
+            @if (!string.IsNullOrWhiteSpace(Model.AuditorRemarks)) { <p><strong>Auditor remarks:</strong> @Model.AuditorRemarks</p> }
+
+            <form asp-action="ChangeStatus" method="post" class="mt-3">
+                <input type="hidden" name="id" value="@Model.ReportId" />
+                @if (Model.Status == ReportStatuses.Draft && User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
+                {
+                    <button class="btn btn-gold me-2" name="actionName" value="SUBMIT">Submit</button>
+                }
+                @if (Model.Status is ReportStatuses.Draft or ReportStatuses.Submitted && User.IsInAnyRole(RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
+                {
+                    <textarea name="remarks" class="form-control mb-2" rows="2" placeholder="DEO remarks (optional)"></textarea>
+                    <button class="btn btn-gold me-2" name="actionName" value="VERIFY">Verify</button>
+                }
+                @if (Model.Status == ReportStatuses.Verified && User.IsInAnyRole(RoleCodes.Auditor, RoleCodes.Admin, RoleCodes.SuperAdmin))
+                {
+                    <textarea name="remarks" class="form-control mb-2" rows="2" placeholder="Auditor remarks (optional)"></textarea>
+                    <button class="btn btn-gold me-2" name="actionName" value="AUDIT">Mark audited</button>
+                }
+                @if (Model.Status == ReportStatuses.Audited && User.IsInAnyRole(RoleCodes.Admin, RoleCodes.SuperAdmin))
+                {
+                    <button class="btn btn-gold me-2" name="actionName" value="CONSOLIDATE">Consolidate & lock</button>
+                }
+                @if (Model.IsLocked && User.IsInRole(RoleCodes.SuperAdmin))
+                {
+                    <button class="btn btn-outline-dark" name="actionName" value="REOPEN">Reopen (Super Admin)</button>
+                }
+            </form>
+            <div class="mt-3">
+                <a class="btn btn-outline-dark" asp-action="Edit" asp-route-id="@Model.ReportId">Open editor</a>
+                <a class="btn btn-link" asp-action="Index">Back to list</a>
+            </div>
+        </div>
+    </div>
+</div>

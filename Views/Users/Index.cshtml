@@ -1,0 +1,43 @@
+@model IEnumerable<AppUser>
+@{
+    ViewData["Title"] = "Employees";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Employees</h3>
+        <a class="btn btn-gold" asp-action="Create">Add employee profile</a>
+    </div>
+    <p class="text-muted mb-3">Create Store Supervisor, DEO, Super Admin, or Auditor accounts. Only Admin can add employees.</p>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Employee ID</th>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Site</th>
+                    <th>Status</th>
+                    <th>Last login</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var user in Model)
+            {
+                <tr>
+                    <td>@(user.EmployeeCode ?? "—")</td>
+                    <td>@user.FullName</td>
+                    <td>@user.Username</td>
+                    <td>@user.RoleName</td>
+                    <td>@(user.StoreName ?? "All stores")</td>
+                    <td>@(user.IsActive ? "Active" : "Inactive")</td>
+                    <td>@(user.LastLoginAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "—")</td>
+                    <td class="text-end"><a asp-action="Edit" asp-route-id="@user.UserId">Profile</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

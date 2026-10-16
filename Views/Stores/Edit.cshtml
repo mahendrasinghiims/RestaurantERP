@@ -1,0 +1,35 @@
+@model Store
+@{
+    ViewData["Title"] = Model.StoreId == 0 ? "Add store" : "Edit store";
+}
+
+<div class="panel" style="max-width:640px">
+    <form asp-action="Edit" method="post">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <input type="hidden" asp-for="StoreId" />
+        <div class="mb-3">
+            <label asp-for="StoreCode" class="form-label"></label>
+            <input asp-for="StoreCode" class="form-control" />
+            <span asp-validation-for="StoreCode" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="StoreName" class="form-label"></label>
+            <input asp-for="StoreName" class="form-control" />
+            <span asp-validation-for="StoreName" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="City" class="form-label"></label>
+            <input asp-for="City" class="form-control" />
+        </div>
+        <div class="mb-3">
+            <label asp-for="Address" class="form-label"></label>
+            <input asp-for="Address" class="form-control" />
+        </div>
+        <div class="form-check mb-4">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label"></label>
+        </div>
+        <button class="btn btn-gold" type="submit">Save store</button>
+        <a class="btn btn-outline-dark" asp-action="Index">Cancel</a>
+    </form>
+</div>

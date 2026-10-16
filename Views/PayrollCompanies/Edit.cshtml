@@ -1,0 +1,78 @@
+@model PayrollCompany
+@{
+    ViewData["Title"] = Model.CompanyId == 0 ? "Add payroll company" : "Edit payroll company";
+}
+
+<div class="panel" style="max-width:860px">
+    <form asp-action="Edit" method="post">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <input type="hidden" asp-for="CompanyId" />
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label asp-for="CompanyCode" class="form-label"></label>
+                <input asp-for="CompanyCode" class="form-control" />
+                <span asp-validation-for="CompanyCode" class="text-danger small"></span>
+            </div>
+            <div class="col-md-8 mb-3">
+                <label asp-for="CompanyName" class="form-label"></label>
+                <input asp-for="CompanyName" class="form-control" />
+                <span asp-validation-for="CompanyName" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="CompanyType" class="form-label"></label>
+                <input asp-for="CompanyType" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="GstNumber" class="form-label"></label>
+                <input asp-for="GstNumber" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="PstNumber" class="form-label"></label>
+                <input asp-for="PstNumber" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="PayrollNumber" class="form-label"></label>
+                <input asp-for="PayrollNumber" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="CorporateBusinessNumber" class="form-label"></label>
+                <input asp-for="CorporateBusinessNumber" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="RegistrationDate" class="form-label"></label>
+                <input asp-for="RegistrationDate" class="form-control" type="date" />
+            </div>
+            <div class="col-md-8 mb-3">
+                <label asp-for="Address" class="form-label"></label>
+                <input asp-for="Address" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="City" class="form-label"></label>
+                <input asp-for="City" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="Province" class="form-label"></label>
+                <input asp-for="Province" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="PostalCode" class="form-label"></label>
+                <input asp-for="PostalCode" class="form-control" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label asp-for="Phone" class="form-label"></label>
+                <input asp-for="Phone" class="form-control" />
+            </div>
+            <div class="col-md-8 mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+        </div>
+        <button class="btn btn-gold" type="submit">Save company</button>
+        <a class="btn btn-outline-dark" asp-action="Index">Cancel</a>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,56 @@
+@model RestaurantERP.Models.ViewModels.LoginViewModel
+@{
+    Layout = "_LoginLayout";
+    ViewData["Title"] = "Sign in";
+}
+
+<div class="login-shell">
+    <section class="login-brand">
+        <div class="brand-inner">
+            <div class="brand-logo">
+                <img src="~/images/boston-pizza-logo.png" alt="Boston Pizza" />
+            </div>
+            <p class="eyebrow">Boston Pizza</p>
+            <h1>Daily control for every outlet.</h1>
+            <p class="lead-copy">Store supervisors enter the day. DEO verifies. Auditors review. Admins lock the books. Super Admin keeps the historical record honest.</p>
+            <ul class="role-flow">
+                <li><span>1</span> SSVR enters daily data</li>
+                <li><span>2</span> DEO verifies and corrects</li>
+                <li><span>3</span> Auditor reviews the file</li>
+                <li><span>4</span> Admin consolidates and locks</li>
+            </ul>
+        </div>
+    </section>
+    <section class="login-panel">
+        <div class="login-card">
+            <div class="login-card-logo">
+                <img src="~/images/boston-pizza-logo.png" alt="Boston Pizza" />
+            </div>
+            <h2>User sign in</h2>
+            <p class="muted"></p>
+            <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <div class="form-floating mb-3">
+                    <input asp-for="Username" class="form-control" placeholder="Username" autocomplete="username" autofocus />
+                    <label asp-for="Username"></label>
+                    <span asp-validation-for="Username" class="text-danger small"></span>
+                </div>
+                <div class="form-floating mb-3">
+                    <input asp-for="Password" class="form-control" placeholder="Password" autocomplete="current-password" />
+                    <label asp-for="Password"></label>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="form-check mb-4">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label"></label>
+                </div>
+                <button type="submit" class="btn btn-gold w-100 btn-lg">Sign in</button>
+            </form>            
+        </div>
+        <p class="login-foot">© 2026 DAP Retail ERP. All Rights Reserved.</p>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

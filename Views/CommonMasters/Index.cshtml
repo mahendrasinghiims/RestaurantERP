@@ -1,0 +1,96 @@
+@model IEnumerable<CommonMasterEntry>
+@{
+    var type = (string)ViewBag.MasterType;
+    ViewData["Title"] = "Common masters";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Common masters</h3>
+        <a class="btn btn-gold" asp-action="Create" asp-route-type="@type">Add @CommonMasterTypes.Title(type).ToLowerInvariant()</a>
+    </div>
+    <ul class="nav nav-tabs px-3 pt-2">
+        <li class="nav-item">
+            <a class="nav-link @(type == CommonMasterTypes.Role ? "active" : "")" asp-action="Index" asp-route-type="@CommonMasterTypes.Role">Roles</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(type == CommonMasterTypes.Department ? "active" : "")" asp-action="Index" asp-route-type="@CommonMasterTypes.Department">Departments</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(type == CommonMasterTypes.PayrollDesignation ? "active" : "")" asp-action="Index" asp-route-type="@CommonMasterTypes.PayrollDesignation">Payroll designations</a>
+        </li>
+    </ul>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    @if (type == CommonMasterTypes.Role)
+                    {
+                        <th>Code</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                    }
+                    else if (type == CommonMasterTypes.Department)
+                    {
+                        <th>Short name</th>
+                        <th>Department</th>
+                    }
+                    else
+                    {
+                        <th>Short name</th>
+                        <th>Payroll designation</th>
+                        <th>Department</th>
+                    }
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="4">No @CommonMasterTypes.Plural(type).ToLowerInvariant() yet.</td>
+                </tr>
+            }
+            @foreach (var item in Model)
+            {
+                <tr>
+                    @if (type == CommonMasterTypes.Role)
+                    {
+                        <td>@item.Code</td>
+                        <td>
+                            @item.Name
+                            @if (item.IsSystemRole)
+                            {
+                                <span class="role-chip">System</span>
+                            }
+                        </td>
+                        <td>@item.Description</td>
+                    }
+                    else if (type == CommonMasterTypes.Department)
+                    {
+                        <td>@item.Code</td>
+                        <td>@item.Name</td>
+                    }
+                    else
+                    {
+                        <td>@item.Code</td>
+                        <td>@item.Name</td>
+                        <td>@item.DepartmentName</td>
+                    }
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Edit" asp-route-type="@type" asp-route-id="@item.Id">Edit</a>
+                        @if (!item.IsSystemRole)
+                        {
+                            <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Delete this @CommonMasterTypes.Title(type).ToLowerInvariant()?');">
+                                <input type="hidden" name="type" value="@type" />
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-link text-danger p-0 ms-2">Delete</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

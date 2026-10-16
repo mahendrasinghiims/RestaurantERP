@@ -1,0 +1,391 @@
+@model RestaurantERP.Models.ViewModels.UserEditViewModel
+@{
+    ViewData["Title"] = "Employee Profile";
+    var isNew = Model.UserId == 0;
+}
+
+<div class="employee-profile">
+    <div class="profile-welcome">
+        <h2>Welcome To Restaurant ERP</h2>
+        <span>Employee Profile</span>
+    </div>
+
+    <form asp-action="Edit" method="post" id="employeeProfileForm">
+        <div class="profile-box">
+            <div class="profile-box-head">Employee Profile</div>
+            <div class="profile-box-body">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <input type="hidden" asp-for="UserId" />
+
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Site</span>
+                            <select asp-for="StoreId" class="form-select" asp-items="ViewBag.Stores" id="StoreId">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                        <span asp-validation-for="StoreId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Employee ID</span>
+                            <input asp-for="EmployeeCode" class="form-control" id="EmployeeCode" />
+                        </div>
+                        <span asp-validation-for="EmployeeCode" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Employee Name</span>
+                            <input asp-for="FullName" class="form-control" />
+                        </div>
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Site Address</span>
+                            <input asp-for="SiteAddress" class="form-control" id="SiteAddress" readonly />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Contact No</span>
+                            <input asp-for="Mobile" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Email Id</span>
+                            <input asp-for="Email" class="form-control" />
+                        </div>
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Country</span>
+                            <select asp-for="CountryId" class="form-select" asp-items="ViewBag.Countries" id="CountryId">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">State</span>
+                            <select asp-for="StateId" class="form-select" asp-items="ViewBag.States" id="StateId">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">City</span>
+                            <select asp-for="CityId" class="form-select" asp-items="ViewBag.Cities" id="CityId">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Attendance type</span>
+                            <select asp-for="HouseType" class="form-select" asp-items="ViewBag.HouseTypes">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Department</span>
+                            <select asp-for="DepartmentId" class="form-select" asp-items="ViewBag.Departments" id="DepartmentId">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Hiring Designation</span>
+                            <select asp-for="HiringDesignationId" class="form-select" asp-items="ViewBag.HiringDesignations" id="HiringDesignationId">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Role</span>
+                            <select asp-for="RoleId" class="form-select" asp-items="ViewBag.Roles">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                        <span asp-validation-for="RoleId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Postal Code</span>
+                            <input asp-for="PostalCode" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Date</span>
+                            <input asp-for="HireDate" class="form-control" type="date" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">SIN</span>
+                            <input asp-for="Sin" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Immigration Status</span>
+                            <select asp-for="ImmigrationStatus" class="form-select" asp-items="ViewBag.ImmigrationStatuses">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Immigration Expiry Date</span>
+                            <input asp-for="ImmigrationExpiryDate" class="form-control" type="date" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Emergency Contact Name</span>
+                            <input asp-for="EmergencyContactName" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Emergency Contact No</span>
+                            <input asp-for="EmergencyContactNo" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Payroll Status</span>
+                            <select asp-for="PayrollStatus" class="form-select" asp-items="ViewBag.PayrollStatuses" id="PayrollStatus"></select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Payroll Designation</span>
+                            <select asp-for="PayrollDesignationId" class="form-select" asp-items="ViewBag.PayrollDesignations">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                        <span asp-validation-for="PayrollDesignationId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Standard Rate Per Hour</span>
+                            <input asp-for="StandardRatePerHour" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Payroll Rate</span>
+                            <input asp-for="PayrollRate" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Cash Rate</span>
+                            <input asp-for="CashRate" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Tax</span>
+                            <input asp-for="Tax" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">OT Hours Rate</span>
+                            <input asp-for="OtHoursRate" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Stat 1.5 Hours Rate</span>
+                            <input asp-for="StatHoursRate" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Payroll Company</span>
+                            <select asp-for="PayrollCompanyId" class="form-select" asp-items="ViewBag.PayrollCompanies">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                        <span asp-validation-for="PayrollCompanyId" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Payroll Type</span>
+                            <select asp-for="PayrollType" class="form-select" asp-items="ViewBag.PayrollTypes">
+                                <option value="">---Select---</option>
+                            </select>
+                        </div>
+                        <span asp-validation-for="PayrollType" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="profile-flags">
+                            <label class="flag-site">
+                                <input asp-for="IsSiteEmployee" /> Site Employee
+                            </label>
+                            <label class="flag-cash">
+                                <input asp-for="IsCashOnly" /> Cash Only
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Terminated Date</span>
+                            <input asp-for="TerminatedDate" class="form-control terminated-date" type="date" id="TerminatedDate" disabled="@(Model.PayrollStatus != "Terminated")" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Residential Address</span>
+                            <input asp-for="ResidentialAddress" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">OT Hours Limit</span>
+                            <input asp-for="OtHoursLimit" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">Vacation Pay %</span>
+                            <input asp-for="VacationPayPercent" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text"><span class="req">*</span>Username</span>
+                            <input asp-for="Username" class="form-control" id="Username" />
+                        </div>
+                        <span asp-validation-for="Username" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group profile-field">
+                            <span class="input-group-text">@(isNew ? Html.Raw("<span class=\"req\">*</span>") : null)Password</span>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                        </div>
+                        <div class="form-text ps-1">@(isNew ? "Required for a new employee." : "Leave blank to keep the current password.")</div>
+                    </div>
+                </div>
+            </div>
+            <div class="profile-box-foot">
+                <button class="btn btn-gold" type="submit">@(isNew ? "Save employee" : "Update employee")</button>
+                <a class="btn btn-outline-dark" asp-action="Index">Cancel</a>
+                <div class="form-check d-inline-flex align-items-center ms-3">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label ms-1">Login active</label>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const placeholder = '<option value="">---Select---</option>';
+
+            function fillSelect(select, items, selected) {
+                select.innerHTML = placeholder;
+                (items || []).forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item.id;
+                    option.textContent = item.name;
+                    if (selected && String(selected) === String(item.id)) option.selected = true;
+                    select.appendChild(option);
+                });
+            }
+
+            async function loadJson(url) {
+                const response = await fetch(url);
+                return response.ok ? response.json() : [];
+            }
+
+            const store = document.getElementById('StoreId');
+            const siteAddress = document.getElementById('SiteAddress');
+            const country = document.getElementById('CountryId');
+            const state = document.getElementById('StateId');
+            const city = document.getElementById('CityId');
+            const department = document.getElementById('DepartmentId');
+            const hiring = document.getElementById('HiringDesignationId');
+            const payrollStatus = document.getElementById('PayrollStatus');
+            const terminated = document.getElementById('TerminatedDate');
+            const employeeCode = document.getElementById('EmployeeCode');
+            const username = document.getElementById('Username');
+
+            function syncTerminated() {
+                const isTerminated = payrollStatus.value === 'Terminated';
+                terminated.disabled = !isTerminated;
+                terminated.classList.toggle('is-disabled', !isTerminated);
+                if (!isTerminated) terminated.value = '';
+            }
+
+            store.addEventListener('change', async () => {
+                if (!store.value) {
+                    siteAddress.value = '';
+                    return;
+                }
+                const data = await loadJson('@Url.Action("SiteInfo", "Users")?storeId=' + encodeURIComponent(store.value));
+                siteAddress.value = data.address || '';
+            });
+
+            country.addEventListener('change', async () => {
+                city.innerHTML = placeholder;
+                if (!country.value) {
+                    state.innerHTML = placeholder;
+                    return;
+                }
+                fillSelect(state, await loadJson('@Url.Action("States", "Users")?countryId=' + encodeURIComponent(country.value)));
+            });
+
+            state.addEventListener('change', async () => {
+                if (!state.value) {
+                    city.innerHTML = placeholder;
+                    return;
+                }
+                fillSelect(city, await loadJson('@Url.Action("Cities", "Users")?stateId=' + encodeURIComponent(state.value)));
+            });
+
+            department.addEventListener('change', async () => {
+                if (!department.value) {
+                    hiring.innerHTML = placeholder;
+                    return;
+                }
+                fillSelect(hiring, await loadJson('@Url.Action("Designations", "Users")?departmentId=' + encodeURIComponent(department.value)));
+            });
+
+            payrollStatus.addEventListener('change', syncTerminated);
+
+            employeeCode.addEventListener('input', () => {
+                if (!username.dataset.manual) username.value = employeeCode.value;
+            });
+            username.addEventListener('input', () => { username.dataset.manual = '1'; });
+
+            syncTerminated();
+        })();
+    </script>
+}

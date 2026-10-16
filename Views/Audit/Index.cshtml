@@ -1,0 +1,64 @@
+@model IEnumerable<AuditLog>
+@{
+    ViewData["Title"] = "Audit trail";
+}
+
+<div class="panel">
+    <form method="get" class="filter-bar">
+        <div>
+            <label class="form-label">From</label>
+            <input type="date" name="fromDate" value="@ViewBag.FromDate" class="form-control" />
+        </div>
+        <div>
+            <label class="form-label">To</label>
+            <input type="date" name="toDate" value="@ViewBag.ToDate" class="form-control" />
+        </div>
+        <div>
+            <label class="form-label">Username</label>
+            <input type="text" name="username" value="@ViewBag.Username" class="form-control" />
+        </div>
+        <div>
+            <label class="form-label">Action</label>
+            <input type="text" name="actionName" value="@ViewBag.ActionName" class="form-control" placeholder="LOGIN, VERIFY..." />
+        </div>
+        <div class="filter-actions">
+            <button class="btn btn-outline-dark" type="submit">Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="panel">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>When (UTC)</th>
+                    <th>User</th>
+                    <th>Role</th>
+                    <th>Action</th>
+                    <th>Entity</th>
+                    <th>Details</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var log in Model)
+            {
+                <tr>
+                    <td>@log.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                    <td>@log.Username</td>
+                    <td>@log.RoleCode</td>
+                    <td>@log.ActionName</td>
+                    <td>@log.EntityName #@log.EntityId</td>
+                    <td>@log.Details</td>
+                    <td>@log.IpAddress</td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">No audit records found.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

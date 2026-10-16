@@ -1,0 +1,37 @@
+@model SidebarMenuViewModel
+
+@foreach (var item in Model.Items)
+{
+    if (item.Children.Count > 0)
+    {
+        <details class="nav-group" open="@(item.IsOpen ? "open" : null)">
+            <summary class="nav-link nav-toggle @(item.IsActive ? "active" : null)">
+                @if (!string.IsNullOrWhiteSpace(item.Icon))
+                {
+                    <i class="bi @item.Icon" aria-hidden="true"></i>
+                }
+                <span>@item.Title</span>
+                <i class="bi bi-chevron-right nav-caret" aria-hidden="true"></i>
+            </summary>
+            <div class="nav-submenu">
+                @await Html.PartialAsync("~/Views/Shared/Components/SidebarMenu/Default.cshtml", new SidebarMenuViewModel
+                {
+                    Items = item.Children
+                })
+            </div>
+        </details>
+    }
+    else
+    {
+        <a class="nav-link @(item.IsActive ? "active" : null)"
+           asp-controller="@item.Controller"
+           asp-action="@item.Action"
+           aria-current="@(item.IsActive ? "page" : null)">
+            @if (!string.IsNullOrWhiteSpace(item.Icon))
+            {
+                <i class="bi @item.Icon" aria-hidden="true"></i>
+            }
+            <span>@item.Title</span>
+        </a>
+    }
+}
