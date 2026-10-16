@@ -1,0 +1,31 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+[Pp]ublish/
+artifacts/
+
+# Visual Studio / Rider
+.vs/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local secrets and user-specific publish settings
+secrets.json
+appsettings.*.local.json
+*.pubxml.user
+
+# Test results
+[Tt]est[Rr]esult*/
+*.trx
+coverage/

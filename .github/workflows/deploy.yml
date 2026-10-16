@@ -1,0 +1,79 @@
+name: Deploy Restaurant
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Publish
+        run: dotnet publish RestaurantERP.csproj -c Release -r win-x64 --self-contained false -o publish
+
+      - name: Upload publish output
+        uses: actions/upload-artifact@v4
+        with:
+          name: restaurant-publish
+          path: publish
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - name: Download publish output
+        uses: actions/download-artifact@v4
+        with:
+          name: restaurant-publish
+          path: publish
+
+      - name: Deploy to IIS
+        shell: pwsh
+        env:
+          MSDEPLOY_URL: ${{ secrets.MSDEPLOY_URL }}
+          MSDEPLOY_SITE: ${{ secrets.MSDEPLOY_SITE }}
+          MSDEPLOY_USERNAME: ${{ secrets.MSDEPLOY_USERNAME }}
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+        run: |
+          $missing = @()
+          if ([string]::IsNullOrWhiteSpace($env:MSDEPLOY_URL)) { $missing += "MSDEPLOY_URL" }
+          if ([string]::IsNullOrWhiteSpace($env:MSDEPLOY_SITE)) { $missing += "MSDEPLOY_SITE" }
+          if ([string]::IsNullOrWhiteSpace($env:MSDEPLOY_USERNAME)) { $missing += "MSDEPLOY_USERNAME" }
+          if ([string]::IsNullOrWhiteSpace($env:MSDEPLOY_PASSWORD)) { $missing += "MSDEPLOY_PASSWORD" }
+          if ($missing.Count -gt 0) {
+            Write-Error "Add these GitHub Actions secrets before deploy can run: $($missing -join ', ')"
+            exit 1
+          }
+
+          $candidates = @(
+            "${env:ProgramFiles}\IIS\Microsoft Web Deploy V3\msdeploy.exe",
+            "${env:ProgramFiles(x86)}\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          )
+          $msdeploy = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $msdeploy) {
+            Write-Host "Installing Web Deploy"
+            winget install --id Microsoft.WebDeploy --exact --accept-source-agreements --accept-package-agreements
+            $msdeploy = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $msdeploy) {
+            Write-Error "msdeploy.exe was not found after installing Web Deploy."
+            exit 1
+          }
+
+          & $msdeploy `
+            -verb:sync `
+            "-source:contentPath=$PWD\publish" `
+            "-dest:contentPath=$env:MSDEPLOY_SITE,computerName=$env:MSDEPLOY_URL,userName=$env:MSDEPLOY_USERNAME,password=$env:MSDEPLOY_PASSWORD,authType=Basic" `
+            -allowUntrusted `
+            -enableRule:AppOffline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

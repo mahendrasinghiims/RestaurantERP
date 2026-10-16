@@ -4,6 +4,7 @@ using RestaurantERP.Data;
 using RestaurantERP.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var pathBase = builder.Configuration["PathBase"];
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
@@ -13,6 +14,10 @@ builder.Services.AddSession(options =>
     options.Cookie.Name = "RestaurantERP.Entry";
     options.Cookie.HttpOnly = true;
     options.IdleTimeout = TimeSpan.FromHours(12);
+    if (!string.IsNullOrWhiteSpace(pathBase))
+    {
+        options.Cookie.Path = pathBase;
+    }
 });
 builder.Services.AddScoped<EntryDateSession>();
 builder.Services.AddSingleton<SqlHelper>();
@@ -47,6 +52,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.Cookie.Name = "RestaurantERP.Auth";
         options.Cookie.HttpOnly = true;
+        if (!string.IsNullOrWhiteSpace(pathBase))
+        {
+            options.Cookie.Path = pathBase;
+        }
     });
 
 builder.Services.AddAuthorization();
