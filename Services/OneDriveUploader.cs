@@ -20,9 +20,21 @@ public class OneDriveUploader
         var extension = Path.GetExtension(originalFileName);
         var dateToken = eodDate.ToString("d-MMM-yyyy", CultureInfo.InvariantCulture);
         var stamp = DateTime.Now.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
-        var reportName = Models.EodReportCatalog.FileToken(reportType);
+        var reportName = FileToken(reportType);
         var suffix = existingCount == 0 ? string.Empty : (existingCount + 1).ToString(CultureInfo.InvariantCulture);
         return $"{storeId}/{dateToken}_{stamp}_{reportName}{suffix}{extension}";
+    }
+
+    private static string FileToken(string reportType)
+    {
+        var chars = reportType.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray();
+        var token = new string(chars);
+        while (token.Contains("__", StringComparison.Ordinal))
+        {
+            token = token.Replace("__", "_", StringComparison.Ordinal);
+        }
+
+        return token.Trim('_');
     }
 
     public async Task<string> UploadAsync(Stream fileStream, string contentType, string generatedFileName, CancellationToken cancellationToken = default)

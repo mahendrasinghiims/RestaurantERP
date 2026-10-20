@@ -14,7 +14,7 @@
         <div class="profile-box">
             <div class="profile-box-head">Employee Profile</div>
             <div class="profile-box-body">
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <div asp-validation-summary="All" class="text-danger mb-3"></div>
                 <input type="hidden" asp-for="UserId" />
 
                 <div class="row g-2">
@@ -285,7 +285,14 @@
                     <div class="col-md-4">
                         <div class="input-group profile-field">
                             <span class="input-group-text">@(isNew ? Html.Raw("<span class=\"req\">*</span>") : null)Password</span>
-                            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                            @if (isNew)
+                            {
+                                <input asp-for="Password" class="form-control" autocomplete="new-password" minlength="6" maxlength="50" required />
+                            }
+                            else
+                            {
+                                <input asp-for="Password" class="form-control" autocomplete="new-password" minlength="6" maxlength="50" />
+                            }
                         </div>
                         <div class="form-text ps-1">@(isNew ? "Required for a new employee." : "Leave blank to keep the current password.")</div>
                     </div>
@@ -304,7 +311,6 @@
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
     <script>
         (function () {
             const placeholder = '<option value="">---Select---</option>';

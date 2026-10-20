@@ -1,0 +1,162 @@
+@model CashManagementPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Cash management";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+    string Calc(decimal amount) => amount.ToString("0.00", culture);
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Cash management</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This sheet is for the entry date chosen on the dashboard. Net cash sales, cash in hand, running cash, and the final balance are calculated. Yellow cells carry the running balance.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This cash management sheet cannot be edited with your current role.")</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter cash management.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="cashManagementForm" data-prior="@Calc(Model.Entry.PriorFinal)">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel p-0">
+            <div class="sales-sheet cash-mgmt-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col">Date</th>
+                            <th>Cash Sales</th>
+                            <th>Net Cash Sales (Diff of tips to be paid to server after pool contribution)</th>
+                            <th>4% Tips Pool contribution</th>
+                            <th>2% Tips Pool contribution kitchen</th>
+                            <th>2.5% Tips Pool Boarderh Tip HOST</th>
+                            <th>Skip Tip Discount</th>
+                            <th>Uber Tip Discount</th>
+                            <th>Cash in hand does not include net cash sales</th>
+                            <th class="balance-head">Running Cash in hand</th>
+                            <th>Store Supplies</th>
+                            <th>Refund/Bill issues</th>
+                            <th>Salary To Employee</th>
+                            <th>Cash payment to mgt</th>
+                            <th>Tips paid to employee</th>
+                            <th>Other Cash expenses</th>
+                            <th>Cash added by Mgt</th>
+                            <th class="balance-head">Final balance in hand</th>
+                            <th>USS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="day-col">@Model.SaleDate.ToString("d-MMM", culture)</th>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="cashSales" inputmode="decimal" name="Entry.CashSales" value="@Money(Model.Entry.CashSales)" @readOnly /></td>
+                            <td class="calc-cell" id="netCashSales">@Calc(Model.Entry.NetCashSales)</td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="tipsPool4" inputmode="decimal" name="Entry.TipsPool4" value="@Money(Model.Entry.TipsPool4)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="tipsPool2Kitchen" inputmode="decimal" name="Entry.TipsPool2Kitchen" value="@Money(Model.Entry.TipsPool2Kitchen)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="tipsPool25Host" inputmode="decimal" name="Entry.TipsPool25Host" value="@Money(Model.Entry.TipsPool25Host)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="skipTipDiscount" inputmode="decimal" name="Entry.SkipTipDiscount" value="@Money(Model.Entry.SkipTipDiscount)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="uberTipDiscount" inputmode="decimal" name="Entry.UberTipDiscount" value="@Money(Model.Entry.UberTipDiscount)" @readOnly /></td>
+                            <td class="calc-cell" id="cashInHand">@Calc(Model.Entry.CashInHand)</td>
+                            <td class="calc-cell balance-cell" id="runningCash">@Calc(Model.Entry.RunningCashInHand)</td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="storeSupplies" inputmode="decimal" name="Entry.StoreSupplies" value="@Money(Model.Entry.StoreSupplies)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="refundBillIssues" inputmode="decimal" name="Entry.RefundBillIssues" value="@Money(Model.Entry.RefundBillIssues)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="salaryToEmployee" inputmode="decimal" name="Entry.SalaryToEmployee" value="@Money(Model.Entry.SalaryToEmployee)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="cashPaymentToMgt" inputmode="decimal" name="Entry.CashPaymentToMgt" value="@Money(Model.Entry.CashPaymentToMgt)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="tipsPaidToEmployee" inputmode="decimal" name="Entry.TipsPaidToEmployee" value="@Money(Model.Entry.TipsPaidToEmployee)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="otherCashExpenses" inputmode="decimal" name="Entry.OtherCashExpenses" value="@Money(Model.Entry.OtherCashExpenses)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="cashAddedByMgt" inputmode="decimal" name="Entry.CashAddedByMgt" value="@Money(Model.Entry.CashAddedByMgt)" @readOnly /></td>
+                            <td class="calc-cell balance-cell" id="finalBalance">@Calc(Model.Entry.FinalBalance)</td>
+                            <td><input class="form-control form-control-sm money-input cash-input" data-key="uss" inputmode="decimal" name="Entry.Uss" value="@Money(Model.Entry.Uss)" @readOnly /></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save cash management</button>
+            </div>
+        }
+    </form>
+}
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_EodAttachments" model="Model.Attachments" />
+}
+
+@section Scripts {
+    <script>
+        function cashAmount(key) {
+            const input = document.querySelector('.cash-input[data-key="' + key + '"]');
+            if (!input || input.value.trim() === '') return 0;
+            const number = parseFloat(String(input.value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function cashText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcCashManagement() {
+            const form = document.getElementById('cashManagementForm');
+            if (!form) return;
+            const prior = parseFloat(form.dataset.prior);
+            const cashSales = cashAmount('cashSales');
+            const pool4 = cashAmount('tipsPool4');
+            const cashInHand = pool4
+                + cashAmount('tipsPool2Kitchen')
+                + cashAmount('tipsPool25Host')
+                + cashAmount('skipTipDiscount')
+                + cashAmount('uberTipDiscount');
+            const running = (isNaN(prior) ? 0 : prior) + cashInHand;
+            const finalBalance = running
+                - cashAmount('storeSupplies')
+                - cashAmount('refundBillIssues')
+                - cashAmount('salaryToEmployee')
+                - cashAmount('cashPaymentToMgt')
+                - cashAmount('tipsPaidToEmployee')
+                - cashAmount('otherCashExpenses')
+                + cashAmount('cashAddedByMgt');
+            const net = document.getElementById('netCashSales');
+            const hand = document.getElementById('cashInHand');
+            const runningCell = document.getElementById('runningCash');
+            const finalCell = document.getElementById('finalBalance');
+            if (net) net.textContent = cashText(cashSales - pool4);
+            if (hand) hand.textContent = cashText(cashInHand);
+            if (runningCell) runningCell.textContent = cashText(running);
+            if (finalCell) finalCell.textContent = cashText(finalBalance);
+        }
+        document.querySelectorAll('.cash-input').forEach(function (input) {
+            input.addEventListener('input', recalcCashManagement);
+        });
+        recalcCashManagement();
+    </script>
+}

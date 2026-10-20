@@ -1,10 +1,253 @@
+@model EodInvoicePage
+@using System.Globalization
 @{
     ViewData["Title"] = "Invoice";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    var disabled = Model.CanEdit ? null : "disabled";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+    string DateValue(DateTime? date) => date.HasValue ? date.Value.ToString("yyyy-MM-dd", culture) : string.Empty;
+    string InvoiceUrl(int? invoiceId) => invoiceId is null
+        ? Url.Action("Invoice", new { storeId = Model.StoreId, newInvoice = true }) ?? string.Empty
+        : Url.Action("Invoice", new { storeId = Model.StoreId, invoiceId }) ?? string.Empty;
 }
 
 <div class="panel">
     <div class="panel-head">
         <h3>Invoice</h3>
+        <span class="status-badge status-draft">@Model.ReceiptDate.ToString("dddd, dd MMM yyyy")</span>
     </div>
-    <p class="text-muted mb-0">End-of-day invoices for the selected outlet.</p>
+    <form method="get" asp-action="Invoice" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+                <input type="hidden" name="storeId" value="@Model.StoreId" />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        @if (Model.StoreId > 0)
+        {
+            <div class="col-md-4">
+                <label class="form-label" for="entryDate">Previously entered date</label>
+                <select id="entryDate" name="entryDate" class="form-select" onchange="this.form.submit()">
+                    @foreach (var date in Model.EnteredDates)
+                    {
+                        if (date.Date == Model.ReceiptDate.Date)
+                        {
+                            <option value="@date.ToString("yyyy-MM-dd", culture)" selected>@date.ToString("dd-MMM-yyyy", culture)</option>
+                        }
+                        else
+                        {
+                            <option value="@date.ToString("yyyy-MM-dd", culture)">@date.ToString("dd-MMM-yyyy", culture)</option>
+                        }
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-md-4">
+            <p class="text-muted mb-0">Choosing a saved date loads the invoice and the other entries for that store. Total invoice amount is invoice amount plus GST.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This invoice form cannot be edited with your current role.")</div>
+    }
 </div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter an invoice.</p>
+    </div>
+}
+else
+{
+    <form asp-action="SaveInvoice" method="post" id="invoiceForm" autocomplete="off">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="storeId" value="@Model.StoreId" />
+        <input type="hidden" name="Entry.EodInvoiceId" value="@Model.Entry.EodInvoiceId" />
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+        <div class="invoice-sheet mb-3">
+            <div class="invoice-title">Invoice</div>
+            <fieldset class="invoice-fields">
+                <table class="invoice-grid">
+                    <colgroup>
+                        <col class="invoice-label" />
+                        <col />
+                        <col />
+                        <col class="invoice-label" />
+                        <col />
+                        <col />
+                    </colgroup>
+                    <tbody>
+                        <tr>
+                            <th>Receipt No</th>
+                            <td colspan="2" class="plain-value">@Model.Entry.ReceiptNo</td>
+                            <th>Receipt Date</th>
+                            <td colspan="2" class="plain-value">@Model.ReceiptDate.ToString("dd-MMM-yyyy", culture)</td>
+                        </tr>
+                        <tr>
+                            <th>Invoice No</th>
+                            <td colspan="2"><input class="form-control" name="Entry.InvoiceNo" maxlength="40" value="@Model.Entry.InvoiceNo" @(Model.CanEdit ? "required" : null) @readOnly /></td>
+                            <th>Invoice Date</th>
+                            <td colspan="2"><input class="form-control" type="date" name="Entry.InvoiceDate" value="@DateValue(Model.Entry.InvoiceDate)" @readOnly /></td>
+                        </tr>
+                        <tr>
+                            <th>Delivery Document No</th>
+                            <td colspan="2"><input class="form-control" name="Entry.DeliveryDocumentNo" maxlength="40" value="@Model.Entry.DeliveryDocumentNo" @readOnly /></td>
+                            <th>Delivery Date</th>
+                            <td colspan="2"><input class="form-control" type="date" name="Entry.DeliveryDate" value="@DateValue(Model.Entry.DeliveryDate)" @readOnly /></td>
+                        </tr>
+                        <tr>
+                            <th>Vendor</th>
+                            <td colspan="2">
+                                <select class="form-select" id="vendorId" name="Entry.VendorId" @(Model.CanEdit ? "required" : null) @disabled>
+                                    <option value="">&lt;Select&gt;</option>
+                                    @foreach (var vendor in Model.Vendors)
+                                    {
+                                        if (Model.Entry.VendorId == vendor.VendorId)
+                                        {
+                                            <option value="@vendor.VendorId" data-address="@vendor.Address" selected>@vendor.VendorName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@vendor.VendorId" data-address="@vendor.Address">@vendor.VendorName</option>
+                                        }
+                                    }
+                                </select>
+                            </td>
+                            <th>Invoices</th>
+                            <td colspan="2">
+                                <select class="form-select" id="invoicePicker">
+                                    <option value="@InvoiceUrl(null)" selected="@(Model.Entry.EodInvoiceId == 0 ? "selected" : null)"></option>
+                                    @foreach (var invoice in Model.Invoices)
+                                    {
+                                        if (Model.Entry.EodInvoiceId == invoice.EodInvoiceId)
+                                        {
+                                            <option value="@InvoiceUrl(invoice.EodInvoiceId)" selected>@invoice.Label</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@InvoiceUrl(invoice.EodInvoiceId)">@invoice.Label</option>
+                                        }
+                                    }
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Address</th>
+                            <td colspan="5"><input class="form-control" id="vendorAddress" name="Entry.Address" maxlength="250" value="@Model.Entry.Address" @readOnly /></td>
+                        </tr>
+                        <tr>
+                            <th>Invoice Amount</th>
+                            <td><input class="form-control invoice-money" id="invoiceAmount" inputmode="decimal" name="Entry.InvoiceAmount" value="@Money(Model.Entry.InvoiceAmount)" @readOnly /></td>
+                            <th>Invoice GST Amount</th>
+                            <td><input class="form-control invoice-money" id="invoiceGstAmount" inputmode="decimal" name="Entry.InvoiceGstAmount" value="@Money(Model.Entry.InvoiceGstAmount)" @readOnly /></td>
+                            <th>Total Invoice Amount</th>
+                            <td class="calc-cell" id="totalInvoiceAmount">@Money(Model.Entry.InvoiceAmount.HasValue || Model.Entry.InvoiceGstAmount.HasValue ? Model.Entry.TotalInvoiceAmount : null)</td>
+                        </tr>
+                        <tr>
+                            <th>Checked By</th>
+                            <td colspan="2">
+                                <select class="form-select" name="Entry.CheckedByUserId" @disabled>
+                                    <option value="">--Select--</option>
+                                    @foreach (var person in Model.Staff)
+                                    {
+                                        if (Model.Entry.CheckedByUserId == person.UserId)
+                                        {
+                                            <option value="@person.UserId" selected>@person.FullName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@person.UserId">@person.FullName</option>
+                                        }
+                                    }
+                                </select>
+                            </td>
+                            <th>Verified By</th>
+                            <td colspan="2">
+                                <select class="form-select" name="Entry.VerifiedByUserId" @disabled>
+                                    <option value="">--Select--</option>
+                                    @foreach (var person in Model.Staff)
+                                    {
+                                        if (Model.Entry.VerifiedByUserId == person.UserId)
+                                        {
+                                            <option value="@person.UserId" selected>@person.FullName</option>
+                                        }
+                                        else
+                                        {
+                                            <option value="@person.UserId">@person.FullName</option>
+                                        }
+                                    }
+                                </select>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </fieldset>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4 d-flex gap-2">
+                <button type="submit" class="btn btn-gold">Save invoice</button>
+                @if (Model.Entry.EodInvoiceId > 0)
+                {
+                    <a class="btn btn-outline-dark" href="@InvoiceUrl(null)">New invoice</a>
+                }
+            </div>
+        }
+    </form>
+
+    <partial name="_EodAttachments" model="Model.Attachments" />
+}
+
+@section Scripts {
+    <script>
+        function invoiceAmount(id) {
+            const input = document.getElementById(id);
+            if (!input || input.value.trim() === '') return null;
+            const number = parseFloat(String(input.value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function invoiceText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcInvoice() {
+            const amount = invoiceAmount('invoiceAmount');
+            const gst = invoiceAmount('invoiceGstAmount');
+            const total = document.getElementById('totalInvoiceAmount');
+            if (!total) return;
+            total.textContent = amount === null && gst === null ? '' : invoiceText((amount || 0) + (gst || 0));
+        }
+        document.querySelectorAll('.invoice-money').forEach(function (input) {
+            input.addEventListener('input', recalcInvoice);
+        });
+        document.querySelectorAll('.invoice-grid input[type="date"]').forEach(function (input) {
+            function markDate() { input.classList.toggle('has-value', input.value !== ''); }
+            input.addEventListener('change', markDate);
+            markDate();
+        });
+        const vendor = document.getElementById('vendorId');
+        const address = document.getElementById('vendorAddress');
+        if (vendor && address) {
+            vendor.addEventListener('change', function () {
+                const option = vendor.selectedOptions[0];
+                address.value = option ? (option.dataset.address || '') : '';
+            });
+        }
+        const picker = document.getElementById('invoicePicker');
+        if (picker) {
+            picker.addEventListener('change', function () {
+                if (picker.value) window.location = picker.value;
+            });
+        }
+        recalcInvoice();
+    </script>
+}

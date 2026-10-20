@@ -1,0 +1,31 @@
+@model Vendor
+@{
+    ViewData["Title"] = Model.VendorId == 0 ? "Add vendor" : "Edit vendor";
+}
+
+<div class="panel" style="max-width:640px">
+    <form asp-action="Edit" method="post">
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        <input type="hidden" asp-for="VendorId" />
+        <div class="mb-3">
+            <label asp-for="VendorCode" class="form-label"></label>
+            <input asp-for="VendorCode" class="form-control" />
+            <span asp-validation-for="VendorCode" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="VendorName" class="form-label"></label>
+            <input asp-for="VendorName" class="form-control" />
+            <span asp-validation-for="VendorName" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Address" class="form-label"></label>
+            <input asp-for="Address" class="form-control" />
+        </div>
+        <div class="form-check mb-4">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label"></label>
+        </div>
+        <button class="btn btn-gold" type="submit">Save vendor</button>
+        <a class="btn btn-outline-dark" asp-action="Index">Cancel</a>
+    </form>
+</div>

@@ -7,6 +7,7 @@
 <div class="panel">
     <div class="panel-head">
         <h3>EOD Preparation</h3>
+        <span class="status-badge status-draft">@Model.EodDate.ToString("dddd, dd MMM yyyy")</span>
         @if (Model.IsLocked)
         {
             <span class="text-muted"><i class="bi bi-lock-fill"></i> Locked</span>
@@ -25,12 +26,8 @@
                 <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
             }
         </div>
-        <div class="col-md-3">
-            <label class="form-label" for="eodDate">Date</label>
-            <input id="eodDate" name="eodDate" type="date" class="form-control" value="@dateValue" onchange="this.form.submit()" />
-        </div>
-        <div class="col-md-5">
-            <p class="text-muted mb-0">Choose a report type, attach its file, and repeat for each report. Use X to remove a file. Save records the sale total for this date.</p>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This preparation is for the entry date chosen on the dashboard. Attach each report, then save the sale total for that date.</p>
         </div>
     </form>
     @if (Model.IsLocked && User.IsInRole(RoleCodes.SuperAdmin))
@@ -39,7 +36,7 @@
     }
     else if (Model.StoreId > 0 && !Model.CanEdit)
     {
-        <div class="alert alert-info mt-3 mb-0">This EOD cannot be edited with your current role.</div>
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This EOD cannot be edited with your current role.")</div>
     }
 </div>
 
@@ -107,7 +104,7 @@ else
                             <td></td>
                             <td>
                                 <select name="ReportType" class="form-select" form="eodAttach" required>
-                                    @foreach (var report in EodReportCatalog.All)
+                                    @foreach (var report in Model.ReportTypes)
                                     {
                                         <option value="@report">@report</option>
                                     }

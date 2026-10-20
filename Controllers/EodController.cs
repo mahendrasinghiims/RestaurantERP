@@ -23,76 +23,221 @@ public class EodController : Controller
     private readonly StoreRepository _stores;
     private readonly AuditLogRepository _audit;
     private readonly OneDriveUploader _oneDrive;
+    private readonly InvoiceRepository _invoices;
+    private readonly VendorRepository _vendors;
+    private readonly UserRepository _users;
+    private readonly EntryGate _gate;
+    private readonly EntryDateSession _entryDate;
 
-    public EodController(EodRepository eod, StoreRepository stores, AuditLogRepository audit, OneDriveUploader oneDrive)
+    public EodController(
+        EodRepository eod,
+        StoreRepository stores,
+        AuditLogRepository audit,
+        OneDriveUploader oneDrive,
+        InvoiceRepository invoices,
+        VendorRepository vendors,
+        UserRepository users,
+        EntryGate gate,
+        EntryDateSession entryDate)
     {
         _eod = eod;
         _stores = stores;
         _audit = audit;
         _oneDrive = oneDrive;
+        _invoices = invoices;
+        _vendors = vendors;
+        _users = users;
+        _gate = gate;
+        _entryDate = entryDate;
     }
 
-    public IActionResult Invoice()
+    public async Task<IActionResult> Invoice(int? storeId, int? invoiceId, DateTime? entryDate, bool newInvoice = false)
     {
-        ViewData["Title"] = "Invoice";
-        return View();
+        DateTime eodDate;
+        if (entryDate is { Year: >= 2000 and <= 2100 })
+        {
+            eodDate = entryDate.Value.Date;
+        }
+        else if (_entryDate.Date is DateTime sessionDate)
+        {
+            eodDate = sessionDate;
+        }
+        else
+        {
+            return MissingEntryDate();
+        }
+
+        var store = await ResolveStoreAsync(storeId ?? _entryDate.StoreId);
+        if (store.Error is not null)
+        {
+            TempData["Error"] = store.Error;
+            return View(EmptyInvoicePage(eodDate));
+        }
+
+        _entryDate.Set(eodDate, store.StoreId);
+
+        if (!newInvoice && invoiceId is null or 0)
+        {
+            var saved = await _invoices.ListAsync(store.StoreId, eodDate);
+            if (saved.Count > 0)
+            {
+                return RedirectToAction(nameof(Invoice), new { storeId = store.StoreId, invoiceId = saved[^1].EodInvoiceId });
+            }
+        }
+
+        var page = await LoadInvoicePageAsync(store.StoreId, eodDate, store.StoreLocked, newInvoice ? null : invoiceId);
+        return View(page);
     }
 
-    public async Task<IActionResult> Preparation(int? storeId, DateTime? eodDate)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = RoleCodes.DeoTasks)]
+    public async Task<IActionResult> SaveInvoice(int storeId, EodInvoiceEntry entry)
     {
-        var store = await ResolveStoreAsync(storeId);
+        if (_entryDate.Date is not DateTime eodDate)
+        {
+            return MissingEntryDate();
+        }
+
+        if (!OwnsStore(storeId))
+        {
+            return Forbid();
+        }
+
+        var access = await _gate.TransactionAsync(User, storeId, eodDate);
+        if (!access.CanEdit)
+        {
+            var blocked = await LoadInvoicePageAsync(storeId, eodDate, StoreIsLocked(), entry.EodInvoiceId);
+            ModelState.AddModelError(string.Empty, access.Note ?? "This invoice cannot be changed.");
+            return View("Invoice", blocked);
+        }
+
+        entry.ReceiptDate = eodDate;
+        entry.InvoiceNo = entry.InvoiceNo?.Trim();
+        entry.DeliveryDocumentNo = entry.DeliveryDocumentNo?.Trim();
+        entry.Address = entry.Address?.Trim();
+        if (entry.VendorId is <= 0)
+        {
+            entry.VendorId = null;
+        }
+
+        if (entry.CheckedByUserId is <= 0)
+        {
+            entry.CheckedByUserId = null;
+        }
+
+        if (entry.VerifiedByUserId is <= 0)
+        {
+            entry.VerifiedByUserId = null;
+        }
+
+        if (string.IsNullOrWhiteSpace(entry.InvoiceNo))
+        {
+            ModelState.AddModelError(nameof(entry.InvoiceNo), "Enter the invoice number.");
+        }
+
+        if (entry.VendorId is null)
+        {
+            ModelState.AddModelError(nameof(entry.VendorId), "Choose a vendor.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            var invalid = await LoadInvoicePageAsync(storeId, eodDate, StoreIsLocked(), entry.EodInvoiceId);
+            entry.ReceiptNo = invalid.Entry.ReceiptNo;
+            invalid.Entry = entry;
+            return View("Invoice", invalid);
+        }
+
+        entry.InvoiceAmount = Money(entry.InvoiceAmount);
+        entry.InvoiceGstAmount = Money(entry.InvoiceGstAmount);
+
+        var result = await _invoices.SaveAsync(storeId, entry, User.GetUserId());
+        if (!result.Success)
+        {
+            var failed = await LoadInvoicePageAsync(storeId, eodDate, StoreIsLocked(), entry.EodInvoiceId);
+            entry.ReceiptNo = failed.Entry.ReceiptNo;
+            failed.Entry = entry;
+            ModelState.AddModelError(string.Empty, result.Message);
+            return View("Invoice", failed);
+        }
+
+        await _audit.InsertAsync(User.GetUserId(), User.GetUsername(), User.GetRoleCode(),
+            "EOD_INVOICE_SAVE", "EodInvoice", result.InvoiceId, storeId, entry.InvoiceNo, Ip());
+        TempData["Success"] = result.Message;
+        return RedirectToAction(nameof(Invoice), new { storeId, invoiceId = result.InvoiceId });
+    }
+
+    public async Task<IActionResult> Preparation(int? storeId)
+    {
+        if (_entryDate.Date is not DateTime eodDate)
+        {
+            return MissingEntryDate();
+        }
+
+        var store = await ResolveStoreAsync(storeId ?? _entryDate.StoreId);
         if (store.Error is not null)
         {
             TempData["Error"] = store.Error;
             return View(EmptyPage(eodDate));
         }
 
-        var page = await LoadPageAsync(store.StoreId, eodDate ?? DateTime.Today, store.StoreLocked);
+        var page = await LoadPageAsync(store.StoreId, eodDate, store.StoreLocked);
         return View(page);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.Operations)]
+    [Authorize(Roles = RoleCodes.SsvrTasks)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxFileBytes)]
     [RequestSizeLimit(MaxFileBytes)]
     public async Task<IActionResult> Attach(EodAttachInput input, IFormFile? file)
     {
+        if (_entryDate.Date is not DateTime eodDate)
+        {
+            return MissingEntryDate();
+        }
+
+        input.EodDate = eodDate;
         if (!OwnsStore(input.StoreId))
         {
             return Forbid();
         }
 
-        var page = await LoadPageAsync(input.StoreId, input.EodDate, StoreIsLocked());
+        var page = await LoadPageAsync(input.StoreId, eodDate, StoreIsLocked());
         if (!page.CanEdit)
         {
-            TempData["Error"] = "This EOD is locked and cannot be changed.";
-            return RedirectToPreparation(input.StoreId, input.EodDate);
+            TempData["Error"] = ViewBag.EditNote as string ?? "This EOD cannot be changed.";
+            return RedirectToPreparation(input.StoreId);
         }
 
-        if (!EodReportCatalog.Contains(input.ReportType))
+        var reportTypes = await _eod.GetReportTypesAsync();
+        var reportName = reportTypes.FirstOrDefault(name => name.Equals(input.ReportType, StringComparison.OrdinalIgnoreCase));
+        if (reportName is null)
         {
             TempData["Error"] = "Choose a report from the list.";
-            return RedirectToPreparation(input.StoreId, input.EodDate);
+            return RedirectToPreparation(input.StoreId);
         }
+
+        input.ReportType = reportName;
 
         if (file is null || file.Length == 0)
         {
             TempData["Error"] = "Choose a file to attach.";
-            return RedirectToPreparation(input.StoreId, input.EodDate);
+            return RedirectToPreparation(input.StoreId);
         }
 
         if (file.Length > MaxFileBytes)
         {
             TempData["Error"] = "The file is larger than 32 MB.";
-            return RedirectToPreparation(input.StoreId, input.EodDate);
+            return RedirectToPreparation(input.StoreId);
         }
 
         var extension = Path.GetExtension(file.FileName);
         if (!AllowedExtensions.Contains(extension))
         {
             TempData["Error"] = "Attach a PDF, Excel, Word, CSV, text, image, or zip file.";
-            return RedirectToPreparation(input.StoreId, input.EodDate);
+            return RedirectToPreparation(input.StoreId);
         }
 
         try
@@ -106,7 +251,7 @@ public class EodController : Controller
             {
                 StoreId = input.StoreId,
                 EodDate = input.EodDate.Date,
-                ReportType = EodReportCatalog.All.First(r => r.Equals(input.ReportType, StringComparison.OrdinalIgnoreCase)),
+                ReportType = reportName,
                 SaleLink = saleLink,
                 PhysicalName = Path.GetFileName(file.FileName),
                 Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(),
@@ -123,14 +268,19 @@ public class EodController : Controller
             TempData["Error"] = ex.Message;
         }
 
-        return RedirectToPreparation(input.StoreId, input.EodDate);
+        return RedirectToPreparation(input.StoreId);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.Operations)]
-    public async Task<IActionResult> DeleteFile(int id, int storeId, DateTime eodDate)
+    [Authorize(Roles = RoleCodes.SsvrTasks)]
+    public async Task<IActionResult> DeleteFile(int id, int storeId)
     {
+        if (_entryDate.Date is not DateTime eodDate)
+        {
+            return MissingEntryDate();
+        }
+
         if (!OwnsStore(storeId))
         {
             return Forbid();
@@ -139,22 +289,22 @@ public class EodController : Controller
         var page = await LoadPageAsync(storeId, eodDate, StoreIsLocked());
         if (!page.CanEdit)
         {
-            TempData["Error"] = "This EOD is locked and cannot be changed.";
-            return RedirectToPreparation(storeId, eodDate);
+            TempData["Error"] = ViewBag.EditNote as string ?? "This EOD cannot be changed.";
+            return RedirectToPreparation(storeId);
         }
 
         var file = await _eod.GetFileAsync(id);
         if (file is null || file.StoreId != storeId || file.EodDate.Date != eodDate.Date)
         {
             TempData["Error"] = "That file was not found for this date.";
-            return RedirectToPreparation(storeId, eodDate);
+            return RedirectToPreparation(storeId);
         }
 
         await _eod.DeleteFileAsync(id, storeId);
         await _audit.InsertAsync(User.GetUserId(), User.GetUsername(), User.GetRoleCode(),
             "EOD_DELETE_FILE", "EodFile", id, storeId, file.ReportType, Ip());
         TempData["Success"] = "File removed.";
-        return RedirectToPreparation(storeId, eodDate);
+        return RedirectToPreparation(storeId);
     }
 
     public async Task<IActionResult> Download(int id)
@@ -182,21 +332,27 @@ public class EodController : Controller
         catch (Exception ex)
         {
             TempData["Error"] = ex.Message;
-            return RedirectToPreparation(file.StoreId, file.EodDate);
+            return RedirectToPreparation(file.StoreId);
         }
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.Operations)]
+    [Authorize(Roles = RoleCodes.SsvrTasks)]
     public async Task<IActionResult> Save(EodSaveInput input)
     {
+        if (_entryDate.Date is not DateTime eodDate)
+        {
+            return MissingEntryDate();
+        }
+
+        input.EodDate = eodDate;
         if (!OwnsStore(input.StoreId))
         {
             return Forbid();
         }
 
-        var page = await LoadPageAsync(input.StoreId, input.EodDate, StoreIsLocked());
+        var page = await LoadPageAsync(input.StoreId, eodDate, StoreIsLocked());
         page.TotalSale = input.TotalSale;
         page.NoSale = input.NoSale;
         page.GeneralComment = input.GeneralComment;
@@ -205,7 +361,7 @@ public class EodController : Controller
 
         if (!page.CanEdit)
         {
-            ModelState.AddModelError(string.Empty, "This EOD is locked and cannot be changed.");
+            ModelState.AddModelError(string.Empty, ViewBag.EditNote as string ?? "This EOD cannot be changed.");
             return View("Preparation", page);
         }
 
@@ -215,9 +371,13 @@ public class EodController : Controller
                 "You did not declare that all relevant documents have been scanned and placed on cloud for data entry.");
         }
 
-        if (!input.NoSale && input.TotalSale <= 0)
+        if (!input.NoSale && (!FieldRules.IsMoney(input.TotalSale, allowNegative: false) || input.TotalSale <= 0))
         {
-            ModelState.AddModelError(nameof(input.TotalSale), "Enter the total sale amount.");
+            ModelState.AddModelError(nameof(input.TotalSale), "Enter the total sale from 0.01 to 99,999,999.99 with up to 2 decimal places.");
+        }
+        else if (input.NoSale && !FieldRules.IsMoney(input.TotalSale, allowNegative: false))
+        {
+            ModelState.AddModelError(nameof(input.TotalSale), FieldRules.PositiveMoneyMessage);
         }
 
         if (!input.NoSale && page.Files.Count == 0)
@@ -240,16 +400,99 @@ public class EodController : Controller
         await _audit.InsertAsync(User.GetUserId(), User.GetUsername(), User.GetRoleCode(),
             "EOD_SAVE", "EodPreparation", result.EodId, input.StoreId, result.Message, Ip());
         TempData["Success"] = result.Message;
-        return RedirectToPreparation(input.StoreId, input.EodDate);
+        return RedirectToPreparation(input.StoreId);
     }
+
+    private async Task<EodInvoicePage> LoadInvoicePageAsync(int storeId, DateTime receiptDate, bool storeLocked, int? invoiceId)
+    {
+        var store = await _stores.GetByIdAsync(storeId);
+        await PopulateStoresAsync(storeId);
+
+        EodInvoiceEntry entry = new() { ReceiptDate = receiptDate.Date };
+        if (invoiceId is > 0)
+        {
+            var found = await _invoices.GetAsync(invoiceId.Value);
+            if (found is { } invoice
+                && invoice.StoreId == storeId
+                && invoice.Entry.ReceiptDate.Date == receiptDate.Date)
+            {
+                entry = invoice.Entry;
+            }
+        }
+
+        if (entry.EodInvoiceId == 0)
+        {
+            entry.ReceiptNo = await _invoices.NextReceiptNoAsync(storeId);
+            entry.ReceiptDate = receiptDate.Date;
+        }
+
+        var vendors = (await _vendors.GetAllAsync()).ToList();
+        if (entry.VendorId is > 0 && vendors.All(vendor => vendor.VendorId != entry.VendorId))
+        {
+            var current = await _vendors.GetByIdAsync(entry.VendorId.Value);
+            if (current is not null)
+            {
+                vendors.Add(current);
+            }
+        }
+
+        var access = await _gate.TransactionAsync(User, storeId, receiptDate);
+        ViewBag.EditNote = access.Note;
+        return new EodInvoicePage
+        {
+            StoreId = storeId,
+            StoreName = store?.StoreName,
+            StoreLocked = storeLocked,
+            CanEdit = access.CanEdit,
+            ReceiptDate = receiptDate.Date,
+            Entry = entry,
+            Invoices = await _invoices.ListAsync(storeId, receiptDate),
+            Vendors = vendors.OrderBy(vendor => vendor.VendorName).ToList(),
+            Staff = (await _users.GetAllAsync()).Where(user => user.IsActive).OrderBy(user => user.FullName).ToList(),
+            Attachments = await _eod.GetInvoiceAttachmentsAsync(storeId, receiptDate),
+            EnteredDates = await EnteredDatesAsync(storeId, receiptDate)
+        };
+    }
+
+    private async Task<IReadOnlyList<DateTime>> EnteredDatesAsync(int storeId, DateTime current)
+    {
+        var dates = (await _eod.ListEnteredDatesAsync(storeId)).ToList();
+        foreach (var started in await _gate.ListStartedAsync(storeId))
+        {
+            if (dates.All(date => date.Date != started.Date))
+            {
+                dates.Add(started.Date);
+            }
+        }
+        if (dates.All(date => date.Date != current.Date))
+        {
+            dates.Add(current.Date);
+        }
+
+        return dates.OrderByDescending(date => date).ToList();
+    }
+
+    private static EodInvoicePage EmptyInvoicePage(DateTime receiptDate) => new()
+    {
+        ReceiptDate = receiptDate.Date,
+        CanEdit = false,
+        StoreLocked = true,
+        Entry = new EodInvoiceEntry { ReceiptDate = receiptDate.Date }
+    };
+
+    private static decimal? Money(decimal? amount)
+        => amount.HasValue ? decimal.Round(amount.Value, 2, MidpointRounding.AwayFromZero) : null;
 
     private async Task<EodPreparationPage> LoadPageAsync(int storeId, DateTime eodDate, bool storeLocked)
     {
         var (page, _) = await _eod.GetAsync(storeId, eodDate);
         page.StoreLocked = storeLocked;
-        page.CanEdit = CanEdit(page.IsLocked);
+        var access = await _gate.SsvrTask(User, storeId, eodDate, page.IsLocked);
+        page.CanEdit = access.CanEdit;
+        ViewBag.EditNote = access.Note;
         var store = await _stores.GetByIdAsync(storeId);
         page.StoreName = store?.StoreName;
+        page.ReportTypes = await _eod.GetReportTypesAsync();
         await PopulateStoresAsync(storeId);
         return page;
     }
@@ -275,9 +518,9 @@ public class EodController : Controller
             : (stores[0].StoreId, false, null);
     }
 
-    private EodPreparationPage EmptyPage(DateTime? eodDate) => new()
+    private EodPreparationPage EmptyPage(DateTime eodDate) => new()
     {
-        EodDate = (eodDate ?? DateTime.Today).Date,
+        EodDate = eodDate.Date,
         CanEdit = false,
         StoreLocked = true
     };
@@ -294,21 +537,6 @@ public class EodController : Controller
         return User.GetStoreId() == storeId;
     }
 
-    private bool CanEdit(bool isLocked)
-    {
-        if (User.IsInRole(RoleCodes.SuperAdmin))
-        {
-            return true;
-        }
-
-        if (isLocked || User.IsInRole(RoleCodes.Auditor))
-        {
-            return false;
-        }
-
-        return User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin);
-    }
-
     private async Task PopulateStoresAsync(int selected)
     {
         var stores = User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo)
@@ -317,8 +545,14 @@ public class EodController : Controller
         ViewBag.Stores = new SelectList(stores, "StoreId", "StoreName", selected);
     }
 
-    private IActionResult RedirectToPreparation(int storeId, DateTime eodDate)
-        => RedirectToAction(nameof(Preparation), new { storeId, eodDate = eodDate.ToString("yyyy-MM-dd") });
+    private IActionResult RedirectToPreparation(int storeId)
+        => RedirectToAction(nameof(Preparation), new { storeId });
+
+    private IActionResult MissingEntryDate()
+    {
+        TempData["Error"] = "Choose the data entry date on the dashboard first.";
+        return RedirectToAction("Index", "Dashboard");
+    }
 
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }

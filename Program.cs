@@ -33,7 +33,13 @@ builder.Services.AddScoped<AuditLogRepository>();
 builder.Services.AddScoped<MenuRepository>();
 builder.Services.AddScoped<EodRepository>();
 builder.Services.AddScoped<DiscountSummaryRepository>();
+builder.Services.AddScoped<SettlementRepository>();
+builder.Services.AddScoped<CashManagementRepository>();
+builder.Services.AddScoped<VendorRepository>();
+builder.Services.AddScoped<InvoiceRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
+builder.Services.AddScoped<EntryStartRepository>();
+builder.Services.AddScoped<EntryGate>();
 builder.Services.AddHttpClient<OneDriveUploader>(client =>
 {
     client.Timeout = TimeSpan.FromMinutes(10);

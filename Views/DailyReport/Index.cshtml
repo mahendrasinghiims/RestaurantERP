@@ -4,20 +4,16 @@
 }
 
 <div class="panel">
+    <div class="panel-head">
+        <h3>Daily reports</h3>
+        <span class="status-badge status-draft">@(((DateTime)ViewBag.EntryDate).ToString("dddd, dd MMM yyyy"))</span>
+    </div>
     <form method="get" class="filter-bar">
         <div>
             <label class="form-label">Store</label>
             <select name="storeId" class="form-select" asp-items="ViewBag.Stores">
                 <option value="">All stores</option>
             </select>
-        </div>
-        <div>
-            <label class="form-label">From</label>
-            <input type="date" name="fromDate" value="@ViewBag.FromDate" class="form-control" />
-        </div>
-        <div>
-            <label class="form-label">To</label>
-            <input type="date" name="toDate" value="@ViewBag.ToDate" class="form-control" />
         </div>
         <div>
             <label class="form-label">Status</label>
@@ -27,7 +23,7 @@
         </div>
         <div class="filter-actions">
             <button class="btn btn-outline-dark" type="submit">Filter</button>
-            @if (User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
+            @if (User.IsInAnyRole(RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
             {
                 <a class="btn btn-gold" asp-action="Create">New report</a>
             }

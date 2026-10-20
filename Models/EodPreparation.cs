@@ -2,42 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RestaurantERP.Models;
 
-public static class EodReportCatalog
+public class EodAttachmentGroup
 {
-    public static readonly string[] All =
-    [
-        "Daily Sales Report",
-        "Manager Activity deletion report",
-        "Manager Activity discount report",
-        "Manager Activity Report",
-        "Manager Activity overring Report",
-        "Cashier Reconciliation report",
-        "Sales Journal Report",
-        "Sales Journal Report - Bar Tender",
-        "Time report",
-        "TD Merchandise report",
-        "Skip the dishes sales report",
-        "Skip the dishes settlement report",
-        "Doordash sales report",
-        "Doordash settlement report",
-        "Uber sales Report",
-        "Uber settlement report"
-    ];
-
-    public static bool Contains(string? reportType)
-        => All.Contains(reportType, StringComparer.OrdinalIgnoreCase);
-
-    public static string FileToken(string reportType)
-    {
-        var chars = reportType.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray();
-        var token = new string(chars);
-        while (token.Contains("__", StringComparison.Ordinal))
-        {
-            token = token.Replace("__", "_", StringComparison.Ordinal);
-        }
-
-        return token.Trim('_');
-    }
+    public int Number { get; set; }
+    public string ReportName { get; set; } = string.Empty;
+    public IReadOnlyList<EodFileItem> Files { get; set; } = [];
 }
 
 public class EodFileItem
@@ -78,6 +47,7 @@ public class EodPreparationPage
     public bool CanEdit { get; set; }
     public bool StoreLocked { get; set; }
     public IReadOnlyList<EodFileItem> Files { get; set; } = [];
+    public IReadOnlyList<string> ReportTypes { get; set; } = [];
 }
 
 public class EodSaveInput

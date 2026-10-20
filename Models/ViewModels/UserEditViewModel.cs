@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using RestaurantERP.Helpers;
 
 namespace RestaurantERP.Models.ViewModels;
 
@@ -68,9 +69,11 @@ public class UserEditViewModel
     public string? EmergencyContactNo { get; set; }
 
     [Required]
+    [Money(AllowNegative = false)]
     [Display(Name = "Standard Rate Per Hour")]
     public decimal StandardRatePerHour { get; set; }
 
+    [Money(AllowNegative = false)]
     [Display(Name = "Tax")]
     public decimal Tax { get; set; }
 
@@ -78,17 +81,21 @@ public class UserEditViewModel
     [Display(Name = "Payroll Company")]
     public string? PayrollCompanyId { get; set; }
 
+    [OptionalDate]
     [Display(Name = "Terminated Date")]
     [DataType(DataType.Date)]
     public DateTime? TerminatedDate { get; set; }
 
+    [Money(AllowNegative = false)]
     [Display(Name = "Vacation Pay %")]
     public decimal VacationPayPercent { get; set; }
 
+    [OptionalDate]
     [Display(Name = "Date")]
     [DataType(DataType.Date)]
     public DateTime? HireDate { get; set; }
 
+    [OptionalDate]
     [Display(Name = "Immigration Expiry Date")]
     [DataType(DataType.Date)]
     public DateTime? ImmigrationExpiryDate { get; set; }
@@ -98,9 +105,11 @@ public class UserEditViewModel
     public string PayrollStatus { get; set; } = "Active";
 
     [Required]
+    [Money(AllowNegative = false)]
     [Display(Name = "Payroll Rate")]
     public decimal PayrollRate { get; set; }
 
+    [Money(AllowNegative = false)]
     [Display(Name = "OT Hours Rate")]
     public decimal OtHoursRate { get; set; }
 
@@ -127,9 +136,11 @@ public class UserEditViewModel
     [Display(Name = "Payroll Designation")]
     public string? PayrollDesignationId { get; set; }
 
+    [Money(AllowNegative = false)]
     [Display(Name = "Cash Rate")]
     public decimal CashRate { get; set; }
 
+    [Money(AllowNegative = false)]
     [Display(Name = "Stat 1.5 Hours Rate")]
     public decimal StatHoursRate { get; set; }
 
@@ -139,6 +150,7 @@ public class UserEditViewModel
     [Display(Name = "Cash Only")]
     public bool IsCashOnly { get; set; }
 
+    [Money(AllowNegative = false)]
     [Display(Name = "OT Hours Limit")]
     public decimal OtHoursLimit { get; set; }
 

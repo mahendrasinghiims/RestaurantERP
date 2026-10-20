@@ -14,17 +14,20 @@ public class AttendanceController : Controller
     private readonly AttendanceRepository _attendance;
     private readonly StoreRepository _stores;
     private readonly AuditLogRepository _audit;
+    private readonly EntryGate _gate;
     private readonly EntryDateSession _entryDate;
 
     public AttendanceController(
         AttendanceRepository attendance,
         StoreRepository stores,
         AuditLogRepository audit,
+        EntryGate gate,
         EntryDateSession entryDate)
     {
         _attendance = attendance;
         _stores = stores;
         _audit = audit;
+        _gate = gate;
         _entryDate = entryDate;
     }
 
@@ -36,7 +39,7 @@ public class AttendanceController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.Operations)]
+    [Authorize(Roles = RoleCodes.SsvrTasks)]
     public async Task<IActionResult> Save(AttendanceSaveInput input)
     {
         if (_entryDate.Date is not DateTime workDate)
@@ -55,12 +58,25 @@ public class AttendanceController : Controller
             return Forbid();
         }
 
+        var access = await _gate.SsvrTask(User, input.StoreId, workDate);
+        if (!access.CanEdit)
+        {
+            TempData["Error"] = access.Note;
+            return RedirectToSheet(input);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = FieldRules.BindingMessage(ModelState);
+            return RedirectToSheet(input);
+        }
+
         foreach (var cell in input.Cells)
         {
             cell.WorkDate = workDate;
             if (!HoursOk(cell.PayrollHours) || !HoursOk(cell.MealHours))
             {
-                TempData["Error"] = "Hours must be between 0 and 24.";
+                TempData["Error"] = FieldRules.HoursMessage;
                 return RedirectToSheet(input);
             }
         }
@@ -122,21 +138,22 @@ public class AttendanceController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
+        var access = await _gate.SsvrTask(User, storeId, workDate);
+        ViewBag.EditNote = access.Note;
         return new AttendanceSheetPage
         {
             HouseType = houseType,
             StoreId = storeId,
             StoreName = store?.StoreName,
             StoreLocked = storeLocked,
-            CanEdit = CanEdit(),
+            CanEdit = access.CanEdit,
             WorkDate = workDate.Date,
             Employees = employees,
             Days = [day]
         };
     }
 
-    private static bool HoursOk(decimal? hours)
-        => hours is null || (hours >= 0 && hours <= 24);
+    private static bool HoursOk(decimal? hours) => FieldRules.IsHours(hours);
 
     private async Task<(int StoreId, bool StoreLocked, string? Error)> ResolveStoreAsync(int? requested)
     {
@@ -176,9 +193,6 @@ public class AttendanceController : Controller
 
         return User.GetStoreId() == storeId;
     }
-
-    private bool CanEdit()
-        => User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin);
 
     private async Task PopulateStoresAsync(int selected)
     {

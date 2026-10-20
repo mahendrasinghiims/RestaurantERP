@@ -30,7 +30,7 @@
     </form>
     @if (Model.StoreId > 0 && !Model.CanEdit)
     {
-        <div class="alert alert-info mt-3 mb-0">This daily sales form cannot be edited with your current role.</div>
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This daily sales form cannot be edited with your current role.")</div>
     }
 </div>
 
@@ -84,6 +84,11 @@ else
             }
         </div>
     </form>
+}
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_EodAttachments" model="Model.Attachments" />
 }
 
 @section Scripts {

@@ -62,7 +62,7 @@
 
             <form asp-action="ChangeStatus" method="post" class="mt-3">
                 <input type="hidden" name="id" value="@Model.ReportId" />
-                @if (Model.Status == ReportStatuses.Draft && User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
+                @if (Model.Status == ReportStatuses.Draft && User.IsInAnyRole(RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin))
                 {
                     <button class="btn btn-gold me-2" name="actionName" value="SUBMIT">Submit</button>
                 }

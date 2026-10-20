@@ -1,0 +1,172 @@
+@model SettlementPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Settlement";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+    string Calc(decimal amount) => amount.ToString("0.00", culture);
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Settlement</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">This sheet is for the entry date chosen on the dashboard. Enter POS and TD Merchant. Difference is POS plus TD Merchant for the matching column.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This settlement cannot be edited with your current role.")</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter the settlement.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="settlementForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel p-0">
+            <div class="sales-sheet settlement-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col" rowspan="2">Date</th>
+                            <th class="pos-head" colspan="8">POS</th>
+                            <th class="td-head" colspan="7">TD Merchant</th>
+                            <th class="diff-head" colspan="9">Difference</th>
+                            <th rowspan="2">Remarks</th>
+                        </tr>
+                        <tr>
+                            <th>Visa</th>
+                            <th>Mastercard</th>
+                            <th>Amex</th>
+                            <th>Discover</th>
+                            <th>GC SOLD</th>
+                            <th>Debit</th>
+                            <th>MML Other Team (HQ) Bank of M</th>
+                            <th>GC/Disc Adj</th>
+                            <th>Visa</th>
+                            <th>Mastercard</th>
+                            <th>Discover</th>
+                            <th>GC Credit</th>
+                            <th>GC Sold</th>
+                            <th>Debit</th>
+                            <th>MML Other Team (HQ) Bank of M</th>
+                            <th>Visa</th>
+                            <th>Mastercard</th>
+                            <th>Amex</th>
+                            <th>Discover</th>
+                            <th>GC Credit</th>
+                            <th>GC Sold</th>
+                            <th>Debit</th>
+                            <th>MML/MC and other</th>
+                            <th>Total Diff</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="day-col">@Model.SaleDate.ToString("d-MMM-yy", culture)</th>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="visa" inputmode="decimal" name="Entry.PosVisa" value="@Money(Model.Entry.PosVisa)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="mastercard" inputmode="decimal" name="Entry.PosMastercard" value="@Money(Model.Entry.PosMastercard)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="amex" inputmode="decimal" name="Entry.PosAmex" value="@Money(Model.Entry.PosAmex)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="discover" inputmode="decimal" name="Entry.PosDiscover" value="@Money(Model.Entry.PosDiscover)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="gcSold" inputmode="decimal" name="Entry.PosGcSold" value="@Money(Model.Entry.PosGcSold)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="debit" inputmode="decimal" name="Entry.PosDebit" value="@Money(Model.Entry.PosDebit)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="mml" inputmode="decimal" name="Entry.PosMml" value="@Money(Model.Entry.PosMml)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="pos" data-key="gcDiscAdj" inputmode="decimal" name="Entry.PosGcDiscAdj" value="@Money(Model.Entry.PosGcDiscAdj)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="visa" inputmode="decimal" name="Entry.TdVisa" value="@Money(Model.Entry.TdVisa)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="mastercard" inputmode="decimal" name="Entry.TdMastercard" value="@Money(Model.Entry.TdMastercard)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="discover" inputmode="decimal" name="Entry.TdDiscover" value="@Money(Model.Entry.TdDiscover)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="gcCredit" inputmode="decimal" name="Entry.TdGcCredit" value="@Money(Model.Entry.TdGcCredit)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="gcSold" inputmode="decimal" name="Entry.TdGcSold" value="@Money(Model.Entry.TdGcSold)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="debit" inputmode="decimal" name="Entry.TdDebit" value="@Money(Model.Entry.TdDebit)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input settlement-input" data-side="td" data-key="mml" inputmode="decimal" name="Entry.TdMml" value="@Money(Model.Entry.TdMml)" @readOnly /></td>
+                            <td class="calc-cell" data-diff="visa">@Calc(Model.Entry.DiffVisa)</td>
+                            <td class="calc-cell" data-diff="mastercard">@Calc(Model.Entry.DiffMastercard)</td>
+                            <td class="calc-cell" data-diff="amex">@Calc(Model.Entry.DiffAmex)</td>
+                            <td class="calc-cell" data-diff="discover">@Calc(Model.Entry.DiffDiscover)</td>
+                            <td class="calc-cell" data-diff="gcCredit">@Calc(Model.Entry.DiffGcCredit)</td>
+                            <td class="calc-cell" data-diff="gcSold">@Calc(Model.Entry.DiffGcSold)</td>
+                            <td class="calc-cell" data-diff="debit">@Calc(Model.Entry.DiffDebit)</td>
+                            <td class="calc-cell" data-diff="mml">@Calc(Model.Entry.DiffMml)</td>
+                            <td class="calc-cell" id="settlementTotal">@Calc(Model.Entry.TotalDiff)</td>
+                            <td><input class="form-control form-control-sm remark-input" name="Entry.Remarks" maxlength="500" value="@Model.Entry.Remarks" @readOnly /></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save settlement</button>
+            </div>
+        }
+    </form>
+}
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_EodAttachments" model="Model.Attachments" />
+}
+
+@section Scripts {
+    <script>
+        function settlementAmount(side, key) {
+            const input = document.querySelector('.settlement-input[data-side="' + side + '"][data-key="' + key + '"]');
+            if (!input || input.value.trim() === '') return 0;
+            const number = parseFloat(String(input.value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function settlementText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcSettlement() {
+            const diffs = {
+                visa: settlementAmount('pos', 'visa') + settlementAmount('td', 'visa'),
+                mastercard: settlementAmount('pos', 'mastercard') + settlementAmount('td', 'mastercard'),
+                amex: settlementAmount('pos', 'amex'),
+                discover: settlementAmount('pos', 'discover') + settlementAmount('td', 'discover'),
+                gcCredit: settlementAmount('td', 'gcCredit'),
+                gcSold: settlementAmount('pos', 'gcSold') + settlementAmount('td', 'gcSold'),
+                debit: settlementAmount('pos', 'debit') + settlementAmount('td', 'debit'),
+                mml: settlementAmount('pos', 'mml') + settlementAmount('td', 'mml') + settlementAmount('pos', 'gcDiscAdj')
+            };
+            let total = 0;
+            Object.keys(diffs).forEach(function (key) {
+                total += diffs[key];
+                const cell = document.querySelector('[data-diff="' + key + '"]');
+                if (cell) cell.textContent = settlementText(diffs[key]);
+            });
+            const totalCell = document.getElementById('settlementTotal');
+            if (totalCell) totalCell.textContent = settlementText(total);
+        }
+        document.querySelectorAll('.settlement-input').forEach(function (input) {
+            input.addEventListener('input', recalcSettlement);
+        });
+        recalcSettlement();
+    </script>
+}

@@ -555,8 +555,72 @@ a:hover { color: var(--wine-dark); }
 .sales-sheet tfoot th, .sales-sheet tfoot td { font-weight: 700; background: #f6efe6; }
 .sales-sheet tfoot .ti-cell { background: #ffe56a; }
 .discount-sheet .remark-input { min-width: 12rem; }
+.settlement-sheet thead th { max-width: 7.4rem; white-space: normal; line-height: 1.15; }
+.settlement-sheet .pos-head { background: #1f7a4d; color: #fff; }
+.settlement-sheet .td-head { background: #1d4e89; color: #fff; }
+.settlement-sheet .diff-head { background: #e6b325; color: #3d1018; }
+.settlement-sheet .day-col, .settlement-sheet .pos-head, .settlement-sheet .td-head, .settlement-sheet .diff-head { max-width: none; }
 .cash-sheet .money-input { width: 100%; min-width: 5.6rem; }
 .cash-sheet thead th { max-width: 7.5rem; white-space: normal; line-height: 1.15; }
+.cash-mgmt-sheet thead th { max-width: 8.4rem; min-width: 6.8rem; white-space: normal; line-height: 1.15; }
+.cash-mgmt-sheet .day-col { max-width: none; min-width: 5.4rem; }
+.cash-mgmt-sheet thead th.balance-head,
+.cash-mgmt-sheet .balance-cell { background: #fff3a0; }
+.invoice-sheet {
+    background: #fff;
+    border: 1px solid #d5dde6;
+    border-top: 3px solid #2f6f9f;
+}
+.invoice-title {
+    padding: .65rem .85rem .85rem;
+    font-weight: 600;
+    color: #243041;
+}
+.invoice-fields {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+.invoice-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.invoice-grid col.invoice-label { width: 11.5rem; }
+.invoice-grid th, .invoice-grid td {
+    border: 1px solid #d5dde6;
+    padding: .22rem .4rem;
+    vertical-align: middle;
+    background: #fff;
+}
+.invoice-grid th {
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    color: #243041;
+}
+.invoice-grid .plain-value { color: #243041; }
+.invoice-grid .form-control,
+.invoice-grid .form-select {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: .15rem .2rem;
+    min-height: 1.8rem;
+}
+.invoice-grid .form-control[readonly] { background: #f7f7f7; }
+.invoice-grid input[type="date"] { position: relative; }
+.invoice-grid input[type="date"]:not(.has-value):not(:focus)::-webkit-datetime-edit,
+.invoice-grid input[type="date"]:not(.has-value):not(:focus)::-webkit-datetime-edit-fields-wrapper,
+.invoice-grid input[type="date"]:not(.has-value):not(:focus)::-webkit-datetime-edit-text,
+.invoice-grid input[type="date"]:not(.has-value):not(:focus)::-webkit-datetime-edit-month-field,
+.invoice-grid input[type="date"]:not(.has-value):not(:focus)::-webkit-datetime-edit-day-field,
+.invoice-grid input[type="date"]:not(.has-value):not(:focus)::-webkit-datetime-edit-year-field { color: transparent; }
+.invoice-grid input[type="date"]::-webkit-calendar-picker-indicator { opacity: .35; }
+.invoice-grid .calc-cell {
+    min-width: 7rem;
+    font-weight: 700;
+    background: #fff;
+    text-align: left;
+}
 
 @media (max-width: 768px) {
     .profile-field .input-group-text { min-width: 140px; max-width: 140px; }

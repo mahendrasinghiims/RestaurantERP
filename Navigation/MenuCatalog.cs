@@ -10,35 +10,40 @@ namespace RestaurantERP.Navigation;
 public static class MenuCatalog
 {
     private static readonly string[] AllRoles = Split(RoleCodes.All);
-    private static readonly string[] OperationRoles = Split(RoleCodes.Operations);
     private static readonly string[] AuditRoles = Split(RoleCodes.AuditAndAbove);
     private static readonly string[] AdminRoles = Split(RoleCodes.Management);
+    private static readonly string[] SsvrTaskRoles = Split(RoleCodes.SsvrTasks);
+    private static readonly string[] DeoTaskRoles = Split(RoleCodes.DeoTasks);
+    private static readonly string[] ReportCreatorRoles = Split(RoleCodes.ReportCreators);
 
     public static IReadOnlyList<NavMenuItem> All { get; } =
     [
         Link("dashboard", "Dashboard", "bi-grid-1x2", "Dashboard", "Index", 10, AllRoles),
         Group("reports", "Daily reports", "bi-journal-text", 20,
         [
-            Link("reports-list", "All reports", "bi-list-ul", "DailyReport", "Index", 10, AllRoles),
-            Link("reports-sales", "Daily sales", "bi-table", "DailySales", "Index", 15, AllRoles),
-            Link("reports-cash", "Cash reconciliation", "bi-cash-coin", "CashReconciliation", "Index", 16, AllRoles),
-            Link("reports-new", "New report", "bi-plus-circle", "DailyReport", "Create", 20, OperationRoles)
+            Link("reports-list", "All reports", "bi-list-ul", "DailyReport", "Index", 10, DeoTaskRoles),
+            Link("reports-new", "New report", "bi-plus-circle", "DailyReport", "Create", 20, ReportCreatorRoles)
         ]),
         Group("eod", "EOD", "bi-moon-stars", 25,
         [
-            Link("eod-invoice", "Invoice", "bi-receipt", "Eod", "Invoice", 10, AllRoles),
-            Link("eod-preparation", "EOD Preparation", "bi-clipboard-check", "Eod", "Preparation", 20, AllRoles),
-            Link("eod-discount", "Discount summary", "bi-percent", "DiscountSummary", "Index", 30, AllRoles)
+            Link("eod-invoice", "Invoice", "bi-receipt", "Eod", "Invoice", 10, DeoTaskRoles),
+            Link("reports-sales", "Daily sales", "bi-table", "DailySales", "Index", 12, DeoTaskRoles),
+            Link("reports-cash", "Cash reconciliation", "bi-cash-coin", "CashReconciliation", "Index", 14, DeoTaskRoles),
+            Link("eod-cash-management", "Cash management", "bi-wallet2", "CashManagement", "Index", 16, DeoTaskRoles),
+            Link("eod-preparation", "EOD Preparation", "bi-clipboard-check", "Eod", "Preparation", 20, SsvrTaskRoles),
+            Link("eod-discount", "Discount summary", "bi-percent", "DiscountSummary", "Index", 30, DeoTaskRoles),
+            Link("eod-settlement", "Settlement", "bi-bank", "Settlement", "Index", 40, DeoTaskRoles)
         ]),
         Group("attendance", "Attendance", "bi-calendar3", 27,
         [
-            Link("attendance-foh", "FOH Attendance", "bi-person-workspace", "Attendance", "Foh", 10, AllRoles),
-            Link("attendance-hoh", "HOH Attendance", "bi-cup-hot", "Attendance", "Hoh", 20, AllRoles)
+            Link("attendance-foh", "FOH Attendance", "bi-person-workspace", "Attendance", "Foh", 10, SsvrTaskRoles),
+            Link("attendance-hoh", "HOH Attendance", "bi-cup-hot", "Attendance", "Hoh", 20, SsvrTaskRoles)
         ]),
         Group("admin", "Administration", "bi-gear", 30,
         [
             Link("admin-users", "Employees", "bi-people", "Users", "Index", 10, AdminRoles),
             Link("admin-stores", "Stores", "bi-shop", "Stores", "Index", 20, AdminRoles),
+            Link("admin-vendors", "Vendors", "bi-truck", "Vendors", "Index", 25, AdminRoles),
             Link("admin-payroll", "Payroll companies", "bi-building", "PayrollCompanies", "Index", 30, AdminRoles),
             Link("admin-common", "Common masters", "bi-collection", "CommonMasters", "Index", 40, AdminRoles)
         ]),

@@ -1,0 +1,36 @@
+@model IEnumerable<Vendor>
+@{
+    ViewData["Title"] = "Vendors";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Vendors</h3>
+        <a class="btn btn-gold" asp-action="Create">Add vendor</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Address</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var vendor in Model)
+            {
+                <tr>
+                    <td>@vendor.VendorCode</td>
+                    <td>@vendor.VendorName</td>
+                    <td>@vendor.Address</td>
+                    <td>@(vendor.IsActive ? "Active" : "Inactive")</td>
+                    <td class="text-end"><a asp-action="Edit" asp-route-id="@vendor.VendorId">Edit</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -11,22 +11,26 @@ namespace RestaurantERP.Controllers;
 [Authorize]
 public class DailySalesController : Controller
 {
-    private const decimal MaxAmount = 99999999.99m;
-
     private readonly DailySalesRepository _sales;
     private readonly StoreRepository _stores;
     private readonly AuditLogRepository _audit;
+    private readonly EodRepository _eod;
+    private readonly EntryGate _gate;
     private readonly EntryDateSession _entryDate;
 
     public DailySalesController(
         DailySalesRepository sales,
         StoreRepository stores,
         AuditLogRepository audit,
+        EodRepository eod,
+        EntryGate gate,
         EntryDateSession entryDate)
     {
         _sales = sales;
         _stores = stores;
         _audit = audit;
+        _eod = eod;
+        _gate = gate;
         _entryDate = entryDate;
     }
 
@@ -51,7 +55,7 @@ public class DailySalesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.Operations)]
+    [Authorize(Roles = RoleCodes.DeoTasks)]
     public async Task<IActionResult> Save(DailySalesSaveInput input)
     {
         if (_entryDate.Date is not DateTime saleDate)
@@ -65,13 +69,27 @@ public class DailySalesController : Controller
             return Forbid();
         }
 
-        input.Entry.SaleDate = saleDate;
-        Round(input.Entry);
-        if (!AmountsOk(input.Entry))
+        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate);
+        if (!access.CanEdit)
         {
-            TempData["Error"] = "Each amount must be between -99,999,999.99 and 99,999,999.99.";
+            TempData["Error"] = access.Note;
             return RedirectToAction(nameof(Index), new { storeId = input.StoreId });
         }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = FieldRules.BindingMessage(ModelState);
+            return RedirectToAction(nameof(Index), new { storeId = input.StoreId });
+        }
+
+        input.Entry.SaleDate = saleDate;
+        if (!AmountsOk(input.Entry))
+        {
+            TempData["Error"] = FieldRules.MoneyMessage;
+            return RedirectToAction(nameof(Index), new { storeId = input.StoreId });
+        }
+
+        Round(input.Entry);
 
         var result = await _sales.SaveDayAsync(input.StoreId, input.Entry, User.GetUserId());
         if (result.Success)
@@ -97,14 +115,17 @@ public class DailySalesController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
+        var access = await _gate.TransactionAsync(User, storeId, saleDate);
+        ViewBag.EditNote = access.Note;
         return new DailySalesPage
         {
             StoreId = storeId,
             StoreName = store?.StoreName,
             StoreLocked = storeLocked,
-            CanEdit = CanEdit(),
+            CanEdit = access.CanEdit,
             SaleDate = saleDate,
-            Entry = entry
+            Entry = entry,
+            Attachments = await _eod.GetAttachmentsAsync(storeId, saleDate, forSettlement: false)
         };
     }
 
@@ -133,8 +154,7 @@ public class DailySalesController : Controller
            && Ok(day.NonFee) && Ok(day.AprvProm) && Ok(day.Delive) && Ok(day.Unassign)
            && Ok(day.G) && Ok(day.L) && Ok(day.P);
 
-    private static bool Ok(decimal? amount)
-        => amount is null || (amount >= -MaxAmount && amount <= MaxAmount);
+    private static bool Ok(decimal? amount) => FieldRules.IsMoney(amount);
 
     private async Task<(int StoreId, bool StoreLocked, string? Error)> ResolveStoreAsync(int? requested)
     {
@@ -173,9 +193,6 @@ public class DailySalesController : Controller
 
         return User.GetStoreId() == storeId;
     }
-
-    private bool CanEdit()
-        => User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo, RoleCodes.Admin, RoleCodes.SuperAdmin);
 
     private async Task PopulateStoresAsync(int selected)
     {

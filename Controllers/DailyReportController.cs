@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using RestaurantERP.Data;
 using RestaurantERP.Helpers;
 using RestaurantERP.Models;
+using RestaurantERP.Services;
 
 namespace RestaurantERP.Controllers;
 
@@ -13,37 +14,67 @@ public class DailyReportController : Controller
     private readonly DailyReportRepository _reports;
     private readonly StoreRepository _stores;
     private readonly AuditLogRepository _audit;
+    private readonly EntryGate _gate;
+    private readonly EntryDateSession _entryDate;
 
-    public DailyReportController(DailyReportRepository reports, StoreRepository stores, AuditLogRepository audit)
+    public DailyReportController(
+        DailyReportRepository reports,
+        StoreRepository stores,
+        AuditLogRepository audit,
+        EntryGate gate,
+        EntryDateSession entryDate)
     {
         _reports = reports;
         _stores = stores;
         _audit = audit;
+        _gate = gate;
+        _entryDate = entryDate;
     }
 
-    public async Task<IActionResult> Index(int? storeId, DateTime? fromDate, DateTime? toDate, string? status)
+    public async Task<IActionResult> Index(int? storeId, string? status)
     {
+        if (_entryDate.Date is not DateTime reportDate)
+        {
+            return MissingEntryDate();
+        }
+
         await PopulateLookupsAsync(storeId, status);
-        var list = await _reports.ListAsync(storeId, fromDate, toDate, status, User.GetRoleCode(), User.GetStoreId());
-        ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
-        ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
+        var list = await _reports.ListAsync(storeId, reportDate, reportDate, status, User.GetRoleCode(), User.GetStoreId());
+        ViewBag.EntryDate = reportDate;
         return View(list);
     }
 
-    [Authorize(Roles = RoleCodes.Operations)]
+    [Authorize(Roles = RoleCodes.ReportCreators)]
     public async Task<IActionResult> Create()
     {
+        if (_entryDate.Date is not DateTime reportDate)
+        {
+            return MissingEntryDate();
+        }
+
         var model = new DailyReport
         {
-            ReportDate = DateTime.Today,
-            StoreId = User.GetStoreId() ?? 0
+            ReportDate = reportDate,
+            StoreId = User.GetStoreId() ?? _entryDate.StoreId ?? 0
         };
+        var access = await _gate.TransactionAsync(User, model.StoreId, reportDate);
+        if (!access.CanEdit)
+        {
+            TempData["Error"] = access.Note;
+            return RedirectToAction(nameof(Index));
+        }
+
         await PopulateStoresAsync(model.StoreId, canEdit: true);
         return View("Edit", model);
     }
 
     public async Task<IActionResult> Edit(int id)
     {
+        if (_entryDate.Date is not DateTime reportDate)
+        {
+            return MissingEntryDate();
+        }
+
         var report = await _reports.GetByIdAsync(id);
         if (report is null)
         {
@@ -55,20 +86,59 @@ public class DailyReportController : Controller
             return Forbid();
         }
 
-        await PopulateStoresAsync(report.StoreId, CanEditReport(report));
+        if (report.ReportDate.Date != reportDate)
+        {
+            TempData["Error"] = "That report is for a different date. Choose that date on the dashboard first.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var canEdit = await CanEditReportAsync(report);
+        ViewBag.EditNote = await ReportNoteAsync(report, canEdit);
+        await PopulateStoresAsync(report.StoreId, canEdit);
         return View(report);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.Operations + "," + RoleCodes.SuperAdmin)]
+    [Authorize(Roles = RoleCodes.DeoTasks)]
     public async Task<IActionResult> Edit(DailyReport model)
     {
+        if (_entryDate.Date is not DateTime reportDate)
+        {
+            return MissingEntryDate();
+        }
+
+        model.ReportDate = reportDate;
         await PopulateStoresAsync(model.StoreId, canEdit: true);
 
         if (!ModelState.IsValid)
         {
             return View(model);
+        }
+
+        if (model.ReportId > 0)
+        {
+            var existing = await _reports.GetByIdAsync(model.ReportId);
+            if (existing is not null && existing.ReportDate.Date != reportDate)
+            {
+                TempData["Error"] = "That report is for a different date. Choose that date on the dashboard first.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (existing is not null && !await CanEditReportAsync(existing))
+            {
+                TempData["Error"] = await ReportNoteAsync(existing, false) ?? "This report cannot be changed.";
+                return RedirectToAction(nameof(Edit), new { id = model.ReportId });
+            }
+        }
+        else
+        {
+            var access = await _gate.TransactionAsync(User, model.StoreId, reportDate);
+            if (!access.CanEdit)
+            {
+                TempData["Error"] = access.Note;
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         var result = await _reports.SaveAsync(model, User.GetUserId(), User.GetRoleCode(), User.GetStoreId());
@@ -88,6 +158,11 @@ public class DailyReportController : Controller
 
     public async Task<IActionResult> Details(int id)
     {
+        if (_entryDate.Date is not DateTime reportDate)
+        {
+            return MissingEntryDate();
+        }
+
         var report = await _reports.GetByIdAsync(id);
         if (report is null)
         {
@@ -99,6 +174,12 @@ public class DailyReportController : Controller
             return Forbid();
         }
 
+        if (report.ReportDate.Date != reportDate)
+        {
+            TempData["Error"] = "That report is for a different date. Choose that date on the dashboard first.";
+            return RedirectToAction(nameof(Index));
+        }
+
         return View(report);
     }
 
@@ -106,6 +187,21 @@ public class DailyReportController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangeStatus(int id, string actionName, string? remarks)
     {
+        if (User.IsInRole(RoleCodes.Ssvr))
+        {
+            TempData["Error"] = "Daily reports are entered by DEO.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var current = await _reports.GetByIdAsync(id);
+        if (current is not null
+            && User.IsInRole(RoleCodes.Deo)
+            && await _gate.IsDeoConsolidatedAsync(current.StoreId, current.ReportDate))
+        {
+            TempData["Error"] = EntryGate.DeoConsolidatedNote;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         var result = await _reports.ChangeStatusAsync(id, actionName, remarks, User.GetUserId(), User.GetRoleCode());
         if (result.Success)
         {
@@ -140,31 +236,54 @@ public class DailyReportController : Controller
         ViewBag.CanEdit = canEdit;
     }
 
-    private bool CanEditReport(DailyReport report)
+    private async Task<bool> CanEditReportAsync(DailyReport report)
     {
-        var role = User.GetRoleCode();
-        if (role == RoleCodes.SuperAdmin)
+        if (User.IsInRole(RoleCodes.SuperAdmin))
         {
             return true;
         }
 
-        if (report.IsLocked || role == RoleCodes.Auditor)
+        if (await _gate.IsDeoConsolidatedAsync(report.StoreId, report.ReportDate))
         {
             return false;
         }
 
-        if (User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo) && User.GetStoreId() != report.StoreId)
+        if (report.IsLocked || report.Status == ReportStatuses.Consolidated)
         {
             return false;
         }
 
-        return role switch
+        if (User.IsInAnyRole(RoleCodes.Auditor, RoleCodes.Admin))
         {
-            RoleCodes.Ssvr => report.Status is ReportStatuses.Draft or ReportStatuses.Submitted,
-            RoleCodes.Deo => report.Status is ReportStatuses.Draft or ReportStatuses.Submitted or ReportStatuses.Verified,
-            RoleCodes.Admin => report.Status != ReportStatuses.Consolidated,
-            _ => false
-        };
+            return true;
+        }
+
+        if (!User.IsInRole(RoleCodes.Deo) || User.GetStoreId() != report.StoreId)
+        {
+            return false;
+        }
+
+        return report.Status is ReportStatuses.Draft or ReportStatuses.Submitted or ReportStatuses.Verified;
+    }
+
+    private async Task<string?> ReportNoteAsync(DailyReport report, bool canEdit)
+    {
+        if (canEdit)
+        {
+            return null;
+        }
+
+        if (await _gate.IsDeoConsolidatedAsync(report.StoreId, report.ReportDate))
+        {
+            return EntryGate.DeoConsolidatedNote;
+        }
+
+        if (User.IsInRole(RoleCodes.Ssvr))
+        {
+            return "Daily reports are entered by DEO.";
+        }
+
+        return null;
     }
 
     private async Task PopulateLookupsAsync(int? storeId, string? status)
@@ -178,6 +297,12 @@ public class DailyReportController : Controller
             ReportStatuses.Draft, ReportStatuses.Submitted, ReportStatuses.Verified,
             ReportStatuses.Audited, ReportStatuses.Consolidated
         }, status);
+    }
+
+    private IActionResult MissingEntryDate()
+    {
+        TempData["Error"] = "Choose the data entry date on the dashboard first.";
+        return RedirectToAction("Index", "Dashboard");
     }
 
     private string? Ip() => HttpContext.Connection.RemoteIpAddress?.ToString();

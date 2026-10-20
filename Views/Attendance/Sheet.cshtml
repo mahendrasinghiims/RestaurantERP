@@ -30,7 +30,7 @@
     </form>
     @if (Model.StoreId > 0 && !Model.CanEdit)
     {
-        <div class="alert alert-info mt-3 mb-0">This attendance sheet cannot be edited with your current role.</div>
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This attendance sheet cannot be edited with your current role.")</div>
     }
 </div>
 

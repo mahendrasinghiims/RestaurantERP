@@ -38,6 +38,7 @@ public class DailySalesPage
     public bool CanEdit { get; set; }
     public DateTime SaleDate { get; set; }
     public DailySaleEntry Entry { get; set; } = new();
+    public IReadOnlyList<EodAttachmentGroup> Attachments { get; set; } = [];
 }
 
 public class DailySalesSaveInput

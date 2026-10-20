@@ -33,11 +33,17 @@ public class DatabaseInitializer
         await EnsurePayrollCompaniesAsync(app);
         await EnsureCommonMastersAsync(app);
         await EnsureEodPreparationAsync(app);
+        await EnsureEodReportTypesAsync(app);
         await EnsureAttendanceAsync(app);
         await EnsureDailySalesAsync(app);
         await EnsureCashReconciliationAsync(app);
         await EnsureEntryDayAsync(app);
         await EnsureDiscountSummaryAsync(app);
+        await EnsureSettlementAsync(app);
+        await EnsureCashManagementAsync(app);
+        await EnsureInvoicesAsync(app);
+        await MoveDailyEntryMenusUnderEodAsync(app);
+        await EnsureRoleWorkflowAsync(app);
     }
 
     private async Task SeedLookupsAsync(string connectionString)
@@ -164,6 +170,25 @@ public class DatabaseInitializer
         }
     }
 
+    private async Task EnsureEodReportTypesAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "13_EodReportTypes.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("EOD report type script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "EOD report types were not applied.");
+        }
+    }
+
     private async Task EnsureAttendanceAsync(string connectionString)
     {
         var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "06_Attendance.sql");
@@ -256,6 +281,106 @@ public class DatabaseInitializer
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Discount summary schema was not applied.");
+        }
+    }
+
+    private async Task EnsureSettlementAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "12_Settlement.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Settlement script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Settlement schema was not applied.");
+        }
+    }
+
+    private async Task EnsureCashManagementAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "14_CashManagement.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Cash management script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cash management schema was not applied.");
+        }
+    }
+
+    private async Task EnsureInvoicesAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "15_Invoice.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Invoice script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Invoice schema was not applied.");
+        }
+    }
+
+    private async Task EnsureRoleWorkflowAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "16_RoleWorkflow.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Role workflow script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Role workflow was not applied.");
+        }
+    }
+
+    private async Task MoveDailyEntryMenusUnderEodAsync(string connectionString)
+    {
+        const string sql = """
+            UPDATE child
+            SET ParentMenuId = parent.MenuId,
+                SortOrder = CASE child.MenuKey WHEN N'reports-sales' THEN 12 ELSE 14 END
+            FROM dbo.Menus child
+            INNER JOIN dbo.Menus parent ON parent.MenuKey = N'eod'
+            WHERE child.MenuKey IN (N'reports-sales', N'reports-cash');
+            """;
+
+        try
+        {
+            await using var connection = new SqlConnection(connectionString);
+            await using var command = new SqlCommand(sql, connection);
+            await connection.OpenAsync();
+            await command.ExecuteNonQueryAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Daily sales and cash reconciliation were not moved under EOD.");
         }
     }
 

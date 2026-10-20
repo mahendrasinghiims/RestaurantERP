@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using RestaurantERP.Helpers;
 
 namespace RestaurantERP.Models;
 
@@ -53,6 +54,7 @@ public class PayrollCompany
     [Display(Name = "Corporate business number")]
     public string? CorporateBusinessNumber { get; set; }
 
+    [OptionalDate]
     [DataType(DataType.Date)]
     [Display(Name = "Registration date")]
     public DateTime? RegistrationDate { get; set; }

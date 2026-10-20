@@ -5,7 +5,7 @@
 }
 
 <form asp-action="Edit" method="post" id="reportForm">
-    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
     <input type="hidden" asp-for="ReportId" />
 
     <div class="panel">
@@ -20,7 +20,8 @@
             </div>
             <div class="col-md-4">
                 <label asp-for="ReportDate" class="form-label"></label>
-                <input asp-for="ReportDate" class="form-control" readonly="@(!canEdit)" />
+                <input class="form-control" value="@Model.ReportDate.ToString("yyyy-MM-dd")" readonly />
+                <input type="hidden" asp-for="ReportDate" />
             </div>
             <div class="col-md-4">
                 <label class="form-label">Status</label>
@@ -46,7 +47,7 @@
         }
         else if (!canEdit)
         {
-            <div class="alert alert-info mt-3 mb-0">This report cannot be edited with your current role or workflow status.</div>
+            <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This report cannot be edited with your current role or workflow status.")</div>
         }
     </div>
 
@@ -56,7 +57,7 @@
                 <h3>Sales</h3>
                 <fieldset @(canEdit ? null : "disabled")>
                     <div class="row g-3">
-                        <div class="col-6"><label asp-for="GuestCount" class="form-label"></label><input asp-for="GuestCount" class="form-control calc-input" /></div>
+                        <div class="col-6"><label asp-for="GuestCount" class="form-label"></label><input asp-for="GuestCount" class="form-control" inputmode="numeric" data-validate="int" /></div>
                         <div class="col-6"><label asp-for="DineInSales" class="form-label"></label><input asp-for="DineInSales" class="form-control calc-input" /></div>
                         <div class="col-6"><label asp-for="TakeawaySales" class="form-label"></label><input asp-for="TakeawaySales" class="form-control calc-input" /></div>
                         <div class="col-6"><label asp-for="DeliverySales" class="form-label"></label><input asp-for="DeliverySales" class="form-control calc-input" /></div>
@@ -118,7 +119,6 @@
 </form>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
     <script>
         function num(id) { return parseFloat(document.getElementById(id)?.value || '0') || 0; }
         function recalc() {

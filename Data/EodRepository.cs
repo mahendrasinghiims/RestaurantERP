@@ -49,6 +49,81 @@ public class EodRepository
         return (page, true);
     }
 
+    public async Task<IReadOnlyList<string>> GetReportTypesAsync()
+    {
+        var table = await _sql.QueryAsync("dbo.usp_EodReportType_List");
+        return table.AsEnumerable()
+            .Select(row => row.Field<string>("ReportName") ?? string.Empty)
+            .Where(name => name.Length > 0)
+            .ToList();
+    }
+
+    public Task<IReadOnlyList<EodAttachmentGroup>> GetAttachmentsAsync(int storeId, DateTime eodDate, bool forSettlement)
+        => LoadAttachmentsAsync(storeId, eodDate, forSettlement ? "ShowOnSettlement" : "ShowOnDailySales");
+
+    public Task<IReadOnlyList<EodAttachmentGroup>> GetCashManagementAttachmentsAsync(int storeId, DateTime eodDate)
+        => LoadAttachmentsAsync(storeId, eodDate, "ShowOnCashManagement");
+
+    public Task<IReadOnlyList<EodAttachmentGroup>> GetInvoiceAttachmentsAsync(int storeId, DateTime eodDate)
+        => LoadNamedAttachmentsAsync(storeId, eodDate, "Daily Sales Report");
+
+    public async Task<IReadOnlyList<DateTime>> ListEnteredDatesAsync(int storeId)
+    {
+        var table = await _sql.QueryAsync("dbo.usp_EntryDate_List",
+            SqlHelper.P("@StoreId", storeId, SqlDbType.Int));
+        return table.AsEnumerable()
+            .Select(row => row.Field<DateTime>("EntryDate").Date)
+            .Distinct()
+            .OrderByDescending(date => date)
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<EodAttachmentGroup>> LoadAttachmentsAsync(int storeId, DateTime eodDate, string flag)
+    {
+        var types = await _sql.QueryAsync("dbo.usp_EodReportType_List");
+        var filesTable = await _sql.QueryAsync("dbo.usp_EodFile_List",
+            SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
+            SqlHelper.P("@EodDate", eodDate.Date, SqlDbType.Date));
+        var files = filesTable.AsEnumerable().Select(MapFile).ToList();
+
+        return types.AsEnumerable()
+            .Where(row => row.Field<bool>(flag))
+            .Select(row =>
+            {
+                var name = row.Field<string>("ReportName") ?? string.Empty;
+                return new EodAttachmentGroup
+                {
+                    Number = Convert.ToInt32(row["ReportNumber"]),
+                    ReportName = name,
+                    Files = files.Where(file => string.Equals(file.ReportType, name, StringComparison.OrdinalIgnoreCase)).ToList()
+                };
+            })
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<EodAttachmentGroup>> LoadNamedAttachmentsAsync(int storeId, DateTime eodDate, string reportName)
+    {
+        var types = await _sql.QueryAsync("dbo.usp_EodReportType_List");
+        var filesTable = await _sql.QueryAsync("dbo.usp_EodFile_List",
+            SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
+            SqlHelper.P("@EodDate", eodDate.Date, SqlDbType.Date));
+        var files = filesTable.AsEnumerable().Select(MapFile).ToList();
+
+        return types.AsEnumerable()
+            .Where(row => string.Equals((row.Field<string>("ReportName") ?? string.Empty).Trim(), reportName, StringComparison.OrdinalIgnoreCase))
+            .Select(row =>
+            {
+                var name = row.Field<string>("ReportName") ?? string.Empty;
+                return new EodAttachmentGroup
+                {
+                    Number = Convert.ToInt32(row["ReportNumber"]),
+                    ReportName = name,
+                    Files = files.Where(file => string.Equals(file.ReportType, name, StringComparison.OrdinalIgnoreCase)).ToList()
+                };
+            })
+            .ToList();
+    }
+
     public async Task<int> CountFilesAsync(int storeId, DateTime eodDate, string reportType)
     {
         var table = await _sql.QueryAsync("dbo.usp_EodFile_Count",
