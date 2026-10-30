@@ -33,6 +33,7 @@ public class DatabaseInitializer
         await EnsurePayrollCompaniesAsync(app);
         await EnsureCommonMastersAsync(app);
         await EnsureEodPreparationAsync(app);
+        await EnsureEodSalesAsync(app);
         await EnsureEodReportTypesAsync(app);
         await EnsureAttendanceAsync(app);
         await EnsureDailySalesAsync(app);
@@ -167,6 +168,25 @@ public class DatabaseInitializer
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "EOD preparation schema was not applied.");
+        }
+    }
+
+    private async Task EnsureEodSalesAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "18_EodSales.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("EOD sales script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "EOD sales were not applied.");
         }
     }
 
@@ -334,6 +354,7 @@ public class DatabaseInitializer
         try
         {
             await ExecuteScriptAsync(connectionString, scriptPath);
+            await ExecuteScriptAsync(connectionString, Path.Combine(_environment.ContentRootPath, "Database", "17_VendorMaster.sql"));
         }
         catch (Exception ex)
         {

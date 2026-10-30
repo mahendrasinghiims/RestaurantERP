@@ -36,7 +36,10 @@ VALUES
     (130, N'Doordash sales report'),
     (140, N'Doordash settlement report'),
     (150, N'Uber sales Report'),
-    (160, N'Uber settlement report');
+    (160, N'Uber settlement report'),
+    (170, N'Purchase Invoice'),
+    (180, N'Return Invoice'),
+    (190, N'Credit Invoice');
 
 INSERT INTO dbo.EodReportTypes (ReportName, SortOrder)
 SELECT t.ReportName, t.SortOrder

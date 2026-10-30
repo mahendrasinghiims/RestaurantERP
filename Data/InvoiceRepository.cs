@@ -23,7 +23,11 @@ public class InvoiceRepository
         {
             EodInvoiceId = row.Field<int>("EodInvoiceId"),
             ReceiptNo = row.Field<string>("ReceiptNo") ?? string.Empty,
-            InvoiceNo = DataConvert.Get<string?>(row["InvoiceNo"])
+            InvoiceNo = DataConvert.Get<string?>(row["InvoiceNo"]),
+            EodFileId = DataConvert.Get<int?>(row["EodFileId"]),
+            VendorName = DataConvert.Get<string?>(row["VendorName"]),
+            InvoiceAmount = row.IsNull("InvoiceAmount") ? null : row.Field<decimal>("InvoiceAmount"),
+            InvoiceGstAmount = row.IsNull("InvoiceGstAmount") ? null : row.Field<decimal>("InvoiceGstAmount")
         }).ToList();
     }
 
@@ -47,6 +51,7 @@ public class InvoiceRepository
             DeliveryDocumentNo = DataConvert.Get<string?>(row["DeliveryDocumentNo"]),
             DeliveryDate = DataConvert.Get<DateTime?>(row["DeliveryDate"]),
             VendorId = DataConvert.Get<int?>(row["VendorId"]),
+            EodFileId = DataConvert.Get<int?>(row["EodFileId"]),
             Address = DataConvert.Get<string?>(row["Address"]),
             InvoiceAmount = Money(row, "InvoiceAmount"),
             InvoiceGstAmount = Money(row, "InvoiceGstAmount"),
@@ -79,6 +84,7 @@ public class InvoiceRepository
             SqlHelper.P("@DeliveryDate", entry.DeliveryDate?.Date, SqlDbType.Date),
             SqlHelper.P("@VendorId", entry.VendorId, SqlDbType.Int),
             SqlHelper.P("@Address", entry.Address, SqlDbType.NVarChar, 250),
+            SqlHelper.P("@EodFileId", entry.EodFileId, SqlDbType.Int),
             SqlHelper.P("@InvoiceAmount", entry.InvoiceAmount, SqlDbType.Decimal),
             SqlHelper.P("@InvoiceGstAmount", entry.InvoiceGstAmount, SqlDbType.Decimal),
             SqlHelper.P("@CheckedByUserId", entry.CheckedByUserId, SqlDbType.Int),

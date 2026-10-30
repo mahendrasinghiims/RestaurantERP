@@ -13,11 +13,15 @@ public class CashManagementRepository
         _sql = sql;
     }
 
+    public async Task<bool> HasDayAsync(int storeId, DateTime saleDate)
+    {
+        var table = await QueryDayAsync(storeId, saleDate);
+        return table.Rows.Count > 0;
+    }
+
     public async Task<CashManagementEntry> GetDayAsync(int storeId, DateTime saleDate)
     {
-        var table = await _sql.QueryAsync("dbo.usp_CashManagement_Get",
-            SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
-            SqlHelper.P("@SaleDate", saleDate.Date, SqlDbType.Date));
+        var table = await QueryDayAsync(storeId, saleDate);
 
         if (table.Rows.Count == 0)
         {
@@ -82,6 +86,11 @@ public class CashManagementRepository
 
         return (Convert.ToBoolean(success.Value), Convert.ToString(message.Value) ?? string.Empty);
     }
+
+    private Task<DataTable> QueryDayAsync(int storeId, DateTime saleDate)
+        => _sql.QueryAsync("dbo.usp_CashManagement_Get",
+            SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
+            SqlHelper.P("@SaleDate", saleDate.Date, SqlDbType.Date));
 
     private static decimal? Money(DataRow row, string column)
         => row.IsNull(column) ? null : row.Field<decimal>(column);

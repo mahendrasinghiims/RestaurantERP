@@ -359,6 +359,8 @@ a:hover { color: var(--wine-dark); }
 .status-verified { background: #d9eee3; color: #1f6b45; }
 .status-audited { background: #efe3fb; color: #6a3a96; }
 .status-consolidated { background: #f7e3c6; color: #8a5a12; }
+.status-attached { background: #d9eee3; color: #1f6b45; }
+.status-pending { background: #f7e3c6; color: #8a5a12; }
 .filter-bar {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -506,7 +508,13 @@ a:hover { color: var(--wine-dark); }
 }
 .eod-remove:hover { background: #c23321; color: #fff; }
 .eod-attach-row td { background: #fff; }
+.eod-sales .sale-type { font-weight: 600; white-space: nowrap; width: 9rem; }
+.eod-sales .form-control { min-width: 7rem; }
+.eod-sales tfoot td { font-weight: 700; background: #fffaf4; }
+.eod-attach-row form + form { margin-top: .35rem; }
 
+.labor-summary th { width: 70%; font-weight: 600; }
+.labor-summary td { font-variant-numeric: tabular-nums; }
 .attendance-sheet { overflow: auto; max-height: 70vh; }
 .attendance-sheet th, .attendance-sheet td { white-space: nowrap; vertical-align: middle; }
 .attendance-sheet .day-col {
@@ -601,10 +609,14 @@ a:hover { color: var(--wine-dark); }
 .invoice-grid .form-select {
     border: 0;
     border-radius: 0;
-    background: transparent;
     box-shadow: none;
     padding: .15rem .2rem;
     min-height: 1.8rem;
+}
+.invoice-grid .form-control { background: transparent; }
+.invoice-grid .form-select {
+    background-color: #fff;
+    padding-right: 1.75rem;
 }
 .invoice-grid .form-control[readonly] { background: #f7f7f7; }
 .invoice-grid input[type="date"] { position: relative; }

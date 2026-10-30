@@ -44,6 +44,10 @@ BEGIN
 END
 GO
 
+IF COL_LENGTH(N'dbo.EodInvoices', N'EodFileId') IS NULL
+    ALTER TABLE dbo.EodInvoices ADD EodFileId INT NULL;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EodInvoices_StoreDate' AND object_id = OBJECT_ID(N'dbo.EodInvoices'))
     CREATE INDEX IX_EodInvoices_StoreDate ON dbo.EodInvoices (StoreId, ReceiptDate);
 GO
@@ -54,9 +58,11 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT VendorId, VendorCode, VendorName, Address, IsActive
-    FROM dbo.Vendors
-    WHERE @ActiveOnly = 0 OR IsActive = 1
+    SELECT VendorID AS VendorId, VendorCode, VendorName,
+           CONVERT(NVARCHAR(250), VendorAdd) AS Address, IsActive
+    FROM dbo.tbl_Vendor
+    WHERE (@ActiveOnly = 0 OR IsActive = 1)
+      AND NULLIF(LTRIM(RTRIM(VendorName)), N'') IS NOT NULL
     ORDER BY VendorName, VendorCode;
 END
 GO
@@ -67,9 +73,10 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT VendorId, VendorCode, VendorName, Address, IsActive
-    FROM dbo.Vendors
-    WHERE VendorId = @VendorId;
+    SELECT VendorID AS VendorId, VendorCode, VendorName,
+           CONVERT(NVARCHAR(250), VendorAdd) AS Address, IsActive
+    FROM dbo.tbl_Vendor
+    WHERE VendorID = @VendorId;
 END
 GO
 
@@ -97,7 +104,7 @@ BEGIN
         RETURN;
     END
 
-    IF EXISTS (SELECT 1 FROM dbo.Vendors WHERE VendorCode = @VendorCode AND VendorId <> ISNULL(@VendorId, 0))
+    IF EXISTS (SELECT 1 FROM dbo.tbl_Vendor WHERE VendorCode = @VendorCode AND VendorID <> ISNULL(@VendorId, 0))
     BEGIN
         SET @Message = N'That vendor code is already used.';
         RETURN;
@@ -105,19 +112,19 @@ BEGIN
 
     IF ISNULL(@VendorId, 0) = 0
     BEGIN
-        INSERT INTO dbo.Vendors (VendorCode, VendorName, Address, IsActive)
-        VALUES (@VendorCode, @VendorName, @Address, @IsActive);
+        INSERT INTO dbo.tbl_Vendor (VendorCode, VendorName, VendorAdd, MOPID, IsActive)
+        VALUES (@VendorCode, @VendorName, @Address, 0, @IsActive);
         SET @NewVendorId = SCOPE_IDENTITY();
         SET @Message = N'Vendor added.';
     END
     ELSE
     BEGIN
-        UPDATE dbo.Vendors
+        UPDATE dbo.tbl_Vendor
         SET VendorCode = @VendorCode,
             VendorName = @VendorName,
-            Address = @Address,
+            VendorAdd = @Address,
             IsActive = @IsActive
-        WHERE VendorId = @VendorId;
+        WHERE VendorID = @VendorId;
 
         IF @@ROWCOUNT = 0
         BEGIN
@@ -139,11 +146,19 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT EodInvoiceId, ReceiptNo, InvoiceNo
-    FROM dbo.EodInvoices
-    WHERE StoreId = @StoreId
-      AND ReceiptDate = @ReceiptDate
-    ORDER BY EodInvoiceId;
+    SELECT
+        i.EodInvoiceId,
+        i.ReceiptNo,
+        i.InvoiceNo,
+        i.EodFileId,
+        i.InvoiceAmount,
+        i.InvoiceGstAmount,
+        v.VendorName
+    FROM dbo.EodInvoices i
+    LEFT JOIN dbo.tbl_Vendor v ON v.VendorID = i.VendorId
+    WHERE i.StoreId = @StoreId
+      AND i.ReceiptDate = @ReceiptDate
+    ORDER BY i.EodInvoiceId;
 END
 GO
 
@@ -155,7 +170,7 @@ BEGIN
 
     SELECT
         EodInvoiceId, StoreId, ReceiptDate, ReceiptNo, InvoiceNo, InvoiceDate,
-        DeliveryDocumentNo, DeliveryDate, VendorId, Address,
+        DeliveryDocumentNo, DeliveryDate, VendorId, Address, EodFileId,
         InvoiceAmount, InvoiceGstAmount, CheckedByUserId, VerifiedByUserId
     FROM dbo.EodInvoices
     WHERE EodInvoiceId = @EodInvoiceId;
@@ -197,6 +212,7 @@ CREATE OR ALTER PROCEDURE dbo.usp_EodInvoice_Save
     @DeliveryDate       DATE,
     @VendorId           INT,
     @Address            NVARCHAR(250),
+    @EodFileId          INT,
     @InvoiceAmount      DECIMAL(18,2),
     @InvoiceGstAmount   DECIMAL(18,2),
     @CheckedByUserId    INT,
@@ -220,27 +236,90 @@ BEGIN
         RETURN;
     END
 
+    IF @ReceiptDate IS NULL
+    BEGIN
+        SET @Message = N'Choose the entry date on the Dashboard.';
+        RETURN;
+    END
+
     IF @InvoiceNo IS NULL
     BEGIN
         SET @Message = N'Enter the invoice number.';
         RETURN;
     END
 
-    IF @VendorId IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.Vendors WHERE VendorId = @VendorId AND IsActive = 1)
+    IF @InvoiceDate IS NULL
+    BEGIN
+        SET @Message = N'Enter the invoice date.';
+        RETURN;
+    END
+
+    IF @DeliveryDocumentNo IS NULL
+    BEGIN
+        SET @Message = N'Enter the delivery document number.';
+        RETURN;
+    END
+
+    IF @DeliveryDate IS NULL
+    BEGIN
+        SET @Message = N'Enter the delivery date.';
+        RETURN;
+    END
+
+    IF @VendorId IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.tbl_Vendor WHERE VendorID = @VendorId AND IsActive = 1)
     BEGIN
         SET @Message = N'Choose a vendor.';
         RETURN;
     END
 
-    IF @CheckedByUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @CheckedByUserId AND IsActive = 1)
+    IF @InvoiceAmount IS NULL
     BEGIN
-        SET @Message = N'Checked by was not found.';
+        SET @Message = N'Enter the invoice amount.';
         RETURN;
     END
 
-    IF @VerifiedByUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @VerifiedByUserId AND IsActive = 1)
+    IF @InvoiceGstAmount IS NULL
     BEGIN
-        SET @Message = N'Verified by was not found.';
+        SET @Message = N'Enter the invoice GST amount.';
+        RETURN;
+    END
+
+    IF @CheckedByUserId IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @CheckedByUserId AND IsActive = 1 AND StoreId = @StoreId)
+    BEGIN
+        SET @Message = N'Choose an employee from this store for Checked by.';
+        RETURN;
+    END
+
+    IF @VerifiedByUserId IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @VerifiedByUserId AND IsActive = 1 AND StoreId = @StoreId)
+    BEGIN
+        SET @Message = N'Choose an employee from this store for Verified by.';
+        RETURN;
+    END
+
+    IF @EodFileId IS NULL OR NOT EXISTS
+    (
+        SELECT 1
+        FROM dbo.EodFiles
+        WHERE EodFileId = @EodFileId
+          AND StoreId = @StoreId
+          AND EodDate = @ReceiptDate
+          AND ReportType = N'Purchase Invoice'
+    )
+    BEGIN
+        SET @Message = N'Select a purchase invoice file from EOD preparation.';
+        RETURN;
+    END
+
+    IF @EodFileId IS NOT NULL AND EXISTS
+    (
+        SELECT 1
+        FROM dbo.EodInvoices
+        WHERE StoreId = @StoreId
+          AND EodFileId = @EodFileId
+          AND EodInvoiceId <> ISNULL(@EodInvoiceId, 0)
+    )
+    BEGIN
+        SET @Message = N'That purchase invoice file is already entered.';
         RETURN;
     END
 
@@ -282,13 +361,13 @@ BEGIN
             INSERT INTO dbo.EodInvoices
             (
                 StoreId, ReceiptDate, IssuedOn, SeqNo, ReceiptNo, InvoiceNo, InvoiceDate,
-                DeliveryDocumentNo, DeliveryDate, VendorId, Address,
+                DeliveryDocumentNo, DeliveryDate, VendorId, Address, EodFileId,
                 InvoiceAmount, InvoiceGstAmount, CheckedByUserId, VerifiedByUserId, UpdatedBy
             )
             VALUES
             (
                 @StoreId, @ReceiptDate, @Issued, @Seq, @ReceiptNo, @InvoiceNo, @InvoiceDate,
-                @DeliveryDocumentNo, @DeliveryDate, @VendorId, @Address,
+                @DeliveryDocumentNo, @DeliveryDate, @VendorId, @Address, @EodFileId,
                 @InvoiceAmount, @InvoiceGstAmount, @CheckedByUserId, @VerifiedByUserId, @UserId
             );
 
@@ -304,6 +383,7 @@ BEGIN
                 DeliveryDate = @DeliveryDate,
                 VendorId = @VendorId,
                 Address = @Address,
+                EodFileId = @EodFileId,
                 InvoiceAmount = @InvoiceAmount,
                 InvoiceGstAmount = @InvoiceGstAmount,
                 CheckedByUserId = @CheckedByUserId,

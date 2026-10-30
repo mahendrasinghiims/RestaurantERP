@@ -27,7 +27,7 @@
             }
         </div>
         <div class="col-md-8">
-            <p class="text-muted mb-0">This preparation is for the entry date chosen on the dashboard. Attach each report, then save the sale total for that date.</p>
+            <p class="text-muted mb-0">This preparation is for the entry date chosen on the dashboard. Attach each report, then enter the sales for that date.</p>
         </div>
     </form>
     @if (Model.IsLocked && User.IsInRole(RoleCodes.SuperAdmin))
@@ -69,24 +69,67 @@ else
                         <th>EOD File Name</th>
                         <th>Physical File Name</th>
                         <th>Remarks</th>
+                        <th style="width:7rem">Status</th>
                         <th style="width:6rem">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     @{
                         var row = 1;
+                        var otherFiles = Model.Files.Where(file => !EodMandatoryReports.IsListed(file.ReportType)).ToList();
                     }
-                    @foreach (var item in Model.Files)
+                    @foreach (var report in EodMandatoryReports.All)
                     {
+                        var files = Model.Files.Where(file => EodMandatoryReports.Matches(file.ReportType, report.Matches)).ToList();
+                        var attached = files.Count > 0;
                         <tr>
                             <td>@row</td>
-                            <td>@item.SaleLink</td>
-                            <td><a asp-action="Download" asp-route-id="@item.EodFileId" target="_blank">@item.PhysicalName</a></td>
-                            <td>@(string.IsNullOrWhiteSpace(item.Description) ? "" : item.Description)</td>
+                            <td>@report.Name</td>
+                            <td>
+                                @foreach (var item in files)
+                                {
+                                    <div><a asp-action="Download" asp-route-id="@item.EodFileId" target="_blank">@item.PhysicalName</a></div>
+                                }
+                            </td>
+                            <td>
+                                @foreach (var item in files)
+                                {
+                                    <div>@(string.IsNullOrWhiteSpace(item.Description) ? "" : item.Description)</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="status-badge @(attached ? "status-attached" : "status-pending")">@(attached ? "Attached" : "Pending")</span>
+                            </td>
                             <td>
                                 @if (Model.CanEdit)
                                 {
-                                    <form asp-action="DeleteFile" method="post" onsubmit="return confirm('Are you sure you want to remove this file?');">
+                                    foreach (var item in files)
+                                    {
+                                        <form asp-action="DeleteFile" method="post" class="eod-delete-file">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.EodFileId" />
+                                            <input type="hidden" name="storeId" value="@Model.StoreId" />
+                                            <input type="hidden" name="eodDate" value="@dateValue" />
+                                            <button type="submit" class="eod-remove" title="Remove">X</button>
+                                        </form>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                        row++;
+                    }
+                    @foreach (var item in otherFiles)
+                    {
+                        <tr>
+                            <td>@row</td>
+                            <td>@item.ReportType</td>
+                            <td><a asp-action="Download" asp-route-id="@item.EodFileId" target="_blank">@item.PhysicalName</a></td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Description) ? "" : item.Description)</td>
+                            <td><span class="status-badge status-attached">Attached</span></td>
+                            <td>
+                                @if (Model.CanEdit)
+                                {
+                                    <form asp-action="DeleteFile" method="post" class="eod-delete-file">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@item.EodFileId" />
                                         <input type="hidden" name="storeId" value="@Model.StoreId" />
@@ -116,6 +159,7 @@ else
                             <td>
                                 <input type="text" name="Description" class="form-control" form="eodAttach" maxlength="500" />
                             </td>
+                            <td></td>
                             <td>
                                 <button type="submit" class="btn btn-success" form="eodAttach">Attach</button>
                             </td>
@@ -136,13 +180,62 @@ else
 
     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
+    <div class="panel">
+        <div class="panel-head">
+            <h3>Sales</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle mb-0 eod-sales">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th class="text-end">Net Sale</th>
+                        <th class="text-end">GST</th>
+                        <th class="text-end">PST</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var saleIndex = 0;
+                    }
+                    @foreach (var line in Model.Sales)
+                    {
+                        <tr>
+                            <td class="sale-type">
+                                @line.SaleType
+                                <input type="hidden" name="Sales[@saleIndex].SaleType" value="@line.SaleType" form="eodSave" />
+                                <input type="hidden" name="Sales[@saleIndex].SortOrder" value="@line.SortOrder" form="eodSave" />
+                            </td>
+                            <td>
+                                <input class="form-control text-end eod-sale-input" data-type="@line.SaleType" data-part="net" inputmode="decimal" name="Sales[@saleIndex].NetSale" value="@line.NetSale.ToString("0.00")" form="eodSave" @(Model.CanEdit ? null : "readonly") />
+                            </td>
+                            <td>
+                                <input class="form-control text-end eod-sale-input" data-type="@line.SaleType" data-part="gst" inputmode="decimal" name="Sales[@saleIndex].Gst" value="@line.Gst.ToString("0.00")" form="eodSave" @(Model.CanEdit ? null : "readonly") />
+                            </td>
+                            <td>
+                                <input class="form-control text-end eod-sale-input" data-type="@line.SaleType" data-part="pst" inputmode="decimal" name="Sales[@saleIndex].Pst" value="@line.Pst.ToString("0.00")" form="eodSave" @(Model.CanEdit ? null : "readonly") />
+                            </td>
+                            <td class="text-end sale-line-total" data-type="@line.SaleType">@line.LineTotal.ToString("0.00")</td>
+                        </tr>
+                        saleIndex++;
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Total</td>
+                        <td class="text-end" id="eodNetTotal">@Model.Sales.Sum(line => line.NetSale).ToString("0.00")</td>
+                        <td class="text-end" id="eodGstTotal">@Model.Sales.Sum(line => line.Gst).ToString("0.00")</td>
+                        <td class="text-end" id="eodPstTotal">@Model.Sales.Sum(line => line.Pst).ToString("0.00")</td>
+                        <td class="text-end" id="eodSaleTotal">@Model.Sales.Sum(line => line.LineTotal).ToString("0.00")</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
         <div class="panel">
             <div class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label" for="TotalSale">Total sale <span class="text-danger">*</span></label>
-                    <input id="TotalSale" name="TotalSale" class="form-control text-end" inputmode="decimal" form="eodSave" value="@Model.TotalSale.ToString("0.00")" @(Model.CanEdit ? null : "readonly") />
-                    <span class="text-danger" asp-validation-for="TotalSale"></span>
-                </div>
                 <div class="col-12">
                     <label class="form-label" for="GeneralComment">General comment</label>
                     <textarea id="GeneralComment" name="GeneralComment" class="form-control" rows="2" maxlength="1000" form="eodSave" @(Model.CanEdit ? null : "readonly")>@Model.GeneralComment</textarea>
@@ -166,4 +259,132 @@ else
                 </div>
             }
         </div>
+}
+
+@section Scripts {
+    <script>
+        function eodMoney(value) {
+            const number = parseFloat(String(value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function eodText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcEodSales() {
+            const rows = {};
+            document.querySelectorAll('.eod-sale-input').forEach(function (input) {
+                const type = input.dataset.type;
+                if (!rows[type]) rows[type] = { net: 0, gst: 0, pst: 0 };
+                rows[type][input.dataset.part] = eodMoney(input.value);
+            });
+            let net = 0, gst = 0, pst = 0;
+            Object.keys(rows).forEach(function (type) {
+                const row = rows[type];
+                const total = row.net + row.gst + row.pst;
+                const cell = document.querySelector('.sale-line-total[data-type="' + type + '"]');
+                if (cell) cell.textContent = eodText(total);
+                net += row.net;
+                gst += row.gst;
+                pst += row.pst;
+            });
+            const netCell = document.getElementById('eodNetTotal');
+            const gstCell = document.getElementById('eodGstTotal');
+            const pstCell = document.getElementById('eodPstTotal');
+            const totalCell = document.getElementById('eodSaleTotal');
+            if (netCell) netCell.textContent = eodText(net);
+            if (gstCell) gstCell.textContent = eodText(gst);
+            if (pstCell) pstCell.textContent = eodText(pst);
+            if (totalCell) totalCell.textContent = eodText(net + gst + pst);
+        }
+        document.querySelectorAll('.eod-sale-input').forEach(function (input) {
+            input.addEventListener('input', recalcEodSales);
+        });
+        const eodSave = document.getElementById('eodSave');
+        if (eodSave) {
+            eodSave.addEventListener('submit', function () {
+                document.querySelectorAll('.eod-sale-input').forEach(function (input) {
+                    if (input.value.trim() === '') input.value = '0.00';
+                });
+            });
+        }
+
+        const eodDraftKey = 'bostan-eod-preparation-draft';
+        function eodScope() {
+            const store = document.querySelector('#eodSave input[name="StoreId"]');
+            const date = document.querySelector('#eodSave input[name="EodDate"]');
+            return {
+                storeId: store ? store.value : '',
+                date: date ? date.value : ''
+            };
+        }
+        function eodChecked(id) {
+            const box = document.getElementById(id);
+            return !!(box && box.checked);
+        }
+        function eodSaveDraft() {
+            const scope = eodScope();
+            const sales = [];
+            document.querySelectorAll('.eod-sale-input').forEach(function (input) {
+                sales.push({ name: input.name, value: input.value });
+            });
+            const comment = document.getElementById('GeneralComment');
+            try {
+                sessionStorage.setItem(eodDraftKey, JSON.stringify({
+                    storeId: scope.storeId,
+                    date: scope.date,
+                    sales: sales,
+                    comment: comment ? comment.value : '',
+                    noSale: eodChecked('NoSale'),
+                    declared: eodChecked('DocumentsDeclared'),
+                    failure: eodChecked('IsFailure')
+                }));
+            } catch (e) { }
+        }
+        function eodRestoreDraft() {
+            let raw = null;
+            try {
+                raw = sessionStorage.getItem(eodDraftKey);
+                if (raw) sessionStorage.removeItem(eodDraftKey);
+            } catch (e) {
+                return;
+            }
+            if (!raw) return;
+            let draft;
+            try {
+                draft = JSON.parse(raw);
+            } catch (e) {
+                return;
+            }
+            const scope = eodScope();
+            if (!draft || String(draft.storeId) !== String(scope.storeId) || draft.date !== scope.date) return;
+            document.querySelectorAll('.eod-sale-input').forEach(function (input) {
+                (draft.sales || []).forEach(function (item) {
+                    if (item.name === input.name) input.value = item.value;
+                });
+            });
+            const comment = document.getElementById('GeneralComment');
+            if (comment && typeof draft.comment === 'string') comment.value = draft.comment;
+            ['NoSale', 'DocumentsDeclared', 'IsFailure'].forEach(function (id) {
+                const box = document.getElementById(id);
+                if (!box) return;
+                const key = id === 'NoSale' ? 'noSale' : id === 'DocumentsDeclared' ? 'declared' : 'failure';
+                box.checked = !!draft[key];
+            });
+        }
+        const eodAttach = document.getElementById('eodAttach');
+        if (eodAttach) {
+            eodAttach.addEventListener('submit', eodSaveDraft);
+        }
+        document.querySelectorAll('form.eod-delete-file').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!confirm('Are you sure you want to remove this file?')) {
+                    event.preventDefault();
+                    return;
+                }
+                eodSaveDraft();
+            });
+        });
+        eodRestoreDraft();
+        recalcEodSales();
+    </script>
 }

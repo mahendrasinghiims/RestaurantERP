@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using RestaurantERP.Helpers;
 using RestaurantERP.Models;
 
@@ -23,6 +24,11 @@ public class EodRepository
             SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
             SqlHelper.P("@EodDate", eodDate.Date, SqlDbType.Date));
 
+        var salesTable = await _sql.QueryAsync("dbo.usp_EodSale_List",
+            SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
+            SqlHelper.P("@EodDate", eodDate.Date, SqlDbType.Date));
+        var savedSales = salesTable.AsEnumerable().Select(MapSale).ToList();
+
         var lockedTable = await _sql.QueryAsync("dbo.usp_Eod_IsLocked",
             SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
             SqlHelper.P("@EodDate", eodDate.Date, SqlDbType.Date));
@@ -37,6 +43,7 @@ public class EodRepository
 
         if (headerTable.Rows.Count == 0)
         {
+            page.Sales = EodSaleTypes.Normalize(savedSales);
             return (page, false);
         }
 
@@ -46,6 +53,7 @@ public class EodRepository
         page.GeneralComment = DataConvert.Get<string?>(row["GeneralComment"]);
         page.DocumentsDeclared = row.Field<bool>("DocumentsDeclared");
         page.IsFailure = row.Field<bool>("IsFailure");
+        page.Sales = EodSaleTypes.Normalize(savedSales, page.TotalSale, useLegacyTotal: savedSales.Count == 0 && page.TotalSale != 0);
         return (page, true);
     }
 
@@ -65,7 +73,7 @@ public class EodRepository
         => LoadAttachmentsAsync(storeId, eodDate, "ShowOnCashManagement");
 
     public Task<IReadOnlyList<EodAttachmentGroup>> GetInvoiceAttachmentsAsync(int storeId, DateTime eodDate)
-        => LoadNamedAttachmentsAsync(storeId, eodDate, "Daily Sales Report");
+        => LoadNamedAttachmentsAsync(storeId, eodDate, "Purchase Invoice");
 
     public async Task<IReadOnlyList<DateTime>> ListEnteredDatesAsync(int storeId)
     {
@@ -175,6 +183,14 @@ public class EodRepository
         var eodId = SqlHelper.Output("@EodId", SqlDbType.Int);
         var success = SqlHelper.Output("@Success", SqlDbType.Bit);
         var message = SqlHelper.Output("@Message", SqlDbType.NVarChar, 250);
+        var sales = JsonSerializer.Serialize(input.Sales.Select(line => new
+        {
+            line.SaleType,
+            line.SortOrder,
+            line.NetSale,
+            line.Gst,
+            line.Pst
+        }));
         await _sql.ExecuteWithOutputsAsync("dbo.usp_Eod_Save",
         [
             SqlHelper.P("@StoreId", input.StoreId, SqlDbType.Int),
@@ -185,6 +201,7 @@ public class EodRepository
             SqlHelper.P("@DocumentsDeclared", input.DocumentsDeclared, SqlDbType.Bit),
             SqlHelper.P("@IsFailure", input.IsFailure, SqlDbType.Bit),
             SqlHelper.P("@UserId", userId, SqlDbType.Int),
+            SqlHelper.P("@Sales", sales, SqlDbType.NVarChar, -1),
             eodId, success, message
         ]);
 
@@ -193,6 +210,15 @@ public class EodRepository
             Convert.ToString(message.Value) ?? string.Empty,
             eodId.Value is DBNull or null ? 0 : Convert.ToInt32(eodId.Value));
     }
+
+    private static EodSaleLine MapSale(DataRow row) => new()
+    {
+        SaleType = row.Field<string>("SaleType") ?? string.Empty,
+        SortOrder = row.Field<int>("SortOrder"),
+        NetSale = row.Field<decimal>("NetSale"),
+        Gst = row.Field<decimal>("Gst"),
+        Pst = row.Field<decimal>("Pst")
+    };
 
     private static EodFileItem MapFile(DataRow row) => new()
     {

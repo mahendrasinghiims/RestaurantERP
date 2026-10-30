@@ -209,7 +209,14 @@ VALUES
 DELETE mr
 FROM dbo.MenuRoles mr
 INNER JOIN dbo.Menus m ON m.MenuId = mr.MenuId
-INNER JOIN @Grants g ON g.MenuKey = m.MenuKey;
+WHERE m.MenuKey IN (SELECT MenuKey FROM @Grants)
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM @Grants g
+      WHERE g.MenuKey = m.MenuKey
+        AND g.RoleCode = mr.RoleCode
+  );
 
 INSERT INTO dbo.MenuRoles (MenuId, RoleCode)
 SELECT m.MenuId, g.RoleCode

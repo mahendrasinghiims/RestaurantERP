@@ -12,6 +12,7 @@ namespace RestaurantERP.Controllers;
 public class AttendanceController : Controller
 {
     private readonly AttendanceRepository _attendance;
+    private readonly EodRepository _eod;
     private readonly StoreRepository _stores;
     private readonly AuditLogRepository _audit;
     private readonly EntryGate _gate;
@@ -19,12 +20,14 @@ public class AttendanceController : Controller
 
     public AttendanceController(
         AttendanceRepository attendance,
+        EodRepository eod,
         StoreRepository stores,
         AuditLogRepository audit,
         EntryGate gate,
         EntryDateSession entryDate)
     {
         _attendance = attendance;
+        _eod = eod;
         _stores = stores;
         _audit = audit;
         _gate = gate;
@@ -140,7 +143,7 @@ public class AttendanceController : Controller
         await PopulateStoresAsync(storeId);
         var access = await _gate.SsvrTask(User, storeId, workDate);
         ViewBag.EditNote = access.Note;
-        return new AttendanceSheetPage
+        var page = new AttendanceSheetPage
         {
             HouseType = houseType,
             StoreId = storeId,
@@ -151,7 +154,22 @@ public class AttendanceController : Controller
             Employees = employees,
             Days = [day]
         };
+
+        var otherHouse = houseType == AttendanceTypes.Hoh ? AttendanceTypes.Foh : AttendanceTypes.Hoh;
+        var otherEntries = await _attendance.GetEntriesAsync(storeId, otherHouse, workDate);
+        var (eod, _) = await _eod.GetAsync(storeId, workDate);
+        page.ShowLabor = true;
+        page.OtherHousePayrollHours = otherEntries.Sum(entry => entry.PayrollHours ?? 0m);
+        page.RestaurantNetSale = NetSale(eod.Sales, "Restaurant");
+        page.SkipNetSale = NetSale(eod.Sales, "Skip");
+        page.UberNetSale = NetSale(eod.Sales, "Uber");
+        page.DoordashNetSale = NetSale(eod.Sales, "Doordash");
+
+        return page;
     }
+
+    private static decimal NetSale(IEnumerable<EodSaleLine> sales, string saleType)
+        => sales.FirstOrDefault(line => string.Equals(line.SaleType, saleType, StringComparison.OrdinalIgnoreCase))?.NetSale ?? 0m;
 
     private static bool HoursOk(decimal? hours) => FieldRules.IsHours(hours);
 

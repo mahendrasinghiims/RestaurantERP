@@ -51,18 +51,9 @@ public class EodController : Controller
         _entryDate = entryDate;
     }
 
-    public async Task<IActionResult> Invoice(int? storeId, int? invoiceId, DateTime? entryDate, bool newInvoice = false)
+    public async Task<IActionResult> Invoice(int? storeId, int? invoiceId, bool newInvoice = false, int? eodFileId = null)
     {
-        DateTime eodDate;
-        if (entryDate is { Year: >= 2000 and <= 2100 })
-        {
-            eodDate = entryDate.Value.Date;
-        }
-        else if (_entryDate.Date is DateTime sessionDate)
-        {
-            eodDate = sessionDate;
-        }
-        else
+        if (_entryDate.Date is not DateTime eodDate)
         {
             return MissingEntryDate();
         }
@@ -76,6 +67,18 @@ public class EodController : Controller
 
         _entryDate.Set(eodDate, store.StoreId);
 
+        if (eodFileId is > 0 && invoiceId is null or 0)
+        {
+            var savedForFile = await _invoices.ListAsync(store.StoreId, eodDate);
+            var match = savedForFile.FirstOrDefault(item => item.EodFileId == eodFileId);
+            if (match is not null)
+            {
+                return RedirectToAction(nameof(Invoice), new { storeId = store.StoreId, invoiceId = match.EodInvoiceId });
+            }
+
+            newInvoice = true;
+        }
+
         if (!newInvoice && invoiceId is null or 0)
         {
             var saved = await _invoices.ListAsync(store.StoreId, eodDate);
@@ -85,7 +88,7 @@ public class EodController : Controller
             }
         }
 
-        var page = await LoadInvoicePageAsync(store.StoreId, eodDate, store.StoreLocked, newInvoice ? null : invoiceId);
+        var page = await LoadInvoicePageAsync(store.StoreId, eodDate, store.StoreLocked, newInvoice ? null : invoiceId, eodFileId);
         return View(page);
     }
 
@@ -113,6 +116,7 @@ public class EodController : Controller
         }
 
         entry.ReceiptDate = eodDate;
+        entry.ReceiptNo = entry.ReceiptNo?.Trim() ?? string.Empty;
         entry.InvoiceNo = entry.InvoiceNo?.Trim();
         entry.DeliveryDocumentNo = entry.DeliveryDocumentNo?.Trim();
         entry.Address = entry.Address?.Trim();
@@ -131,14 +135,84 @@ public class EodController : Controller
             entry.VerifiedByUserId = null;
         }
 
+        if (entry.EodFileId is <= 0)
+        {
+            entry.EodFileId = null;
+        }
+
+        if (string.IsNullOrWhiteSpace(entry.ReceiptNo))
+        {
+            if (entry.EodInvoiceId == 0)
+            {
+                entry.ReceiptNo = await _invoices.NextReceiptNoAsync(storeId);
+            }
+
+            if (string.IsNullOrWhiteSpace(entry.ReceiptNo))
+            {
+                ModelState.AddModelError(nameof(entry.ReceiptNo), "Receipt number is required.");
+            }
+        }
+
+        if (entry.ReceiptDate.Year is < 2000 or > 2100)
+        {
+            ModelState.AddModelError(nameof(entry.ReceiptDate), "Receipt date is required.");
+        }
+
         if (string.IsNullOrWhiteSpace(entry.InvoiceNo))
         {
             ModelState.AddModelError(nameof(entry.InvoiceNo), "Enter the invoice number.");
         }
 
+        if (entry.InvoiceDate is null)
+        {
+            ModelState.AddModelError(nameof(entry.InvoiceDate), "Enter the invoice date.");
+        }
+
+        if (string.IsNullOrWhiteSpace(entry.DeliveryDocumentNo))
+        {
+            ModelState.AddModelError(nameof(entry.DeliveryDocumentNo), "Enter the delivery document number.");
+        }
+
+        if (entry.DeliveryDate is null)
+        {
+            ModelState.AddModelError(nameof(entry.DeliveryDate), "Enter the delivery date.");
+        }
+
         if (entry.VendorId is null)
         {
             ModelState.AddModelError(nameof(entry.VendorId), "Choose a vendor.");
+        }
+
+        if (entry.InvoiceAmount is null)
+        {
+            ModelState.AddModelError(nameof(entry.InvoiceAmount), "Enter the invoice amount.");
+        }
+
+        if (entry.InvoiceGstAmount is null)
+        {
+            ModelState.AddModelError(nameof(entry.InvoiceGstAmount), "Enter the invoice GST amount.");
+        }
+
+        if (entry.CheckedByUserId is null)
+        {
+            ModelState.AddModelError(nameof(entry.CheckedByUserId), "Choose who checked the invoice.");
+        }
+
+        if (entry.VerifiedByUserId is null)
+        {
+            ModelState.AddModelError(nameof(entry.VerifiedByUserId), "Choose who verified the invoice.");
+        }
+
+        var purchaseFiles = (await _eod.GetInvoiceAttachmentsAsync(storeId, eodDate))
+            .SelectMany(group => group.Files)
+            .ToList();
+        if (entry.EodFileId is null)
+        {
+            ModelState.AddModelError(nameof(entry.EodFileId), "Select the purchase invoice file.");
+        }
+        else if (purchaseFiles.All(file => file.EodFileId != entry.EodFileId))
+        {
+            ModelState.AddModelError(nameof(entry.EodFileId), "That purchase invoice file was not found for this date.");
         }
 
         if (!ModelState.IsValid)
@@ -353,6 +427,10 @@ public class EodController : Controller
         }
 
         var page = await LoadPageAsync(input.StoreId, eodDate, StoreIsLocked());
+        var sales = EodSaleTypes.Normalize(input.Sales);
+        page.Sales = sales;
+        input.Sales = sales;
+        input.TotalSale = sales.Sum(line => line.LineTotal);
         page.TotalSale = input.TotalSale;
         page.NoSale = input.NoSale;
         page.GeneralComment = input.GeneralComment;
@@ -365,24 +443,9 @@ public class EodController : Controller
             return View("Preparation", page);
         }
 
-        if (!input.DocumentsDeclared)
+        foreach (var error in EodPreparationRules.Validate(page, requireMandatoryReports: User.IsInRole(RoleCodes.Ssvr)))
         {
-            ModelState.AddModelError(nameof(input.DocumentsDeclared),
-                "You did not declare that all relevant documents have been scanned and placed on cloud for data entry.");
-        }
-
-        if (!input.NoSale && (!FieldRules.IsMoney(input.TotalSale, allowNegative: false) || input.TotalSale <= 0))
-        {
-            ModelState.AddModelError(nameof(input.TotalSale), "Enter the total sale from 0.01 to 99,999,999.99 with up to 2 decimal places.");
-        }
-        else if (input.NoSale && !FieldRules.IsMoney(input.TotalSale, allowNegative: false))
-        {
-            ModelState.AddModelError(nameof(input.TotalSale), FieldRules.PositiveMoneyMessage);
-        }
-
-        if (!input.NoSale && page.Files.Count == 0)
-        {
-            ModelState.AddModelError(string.Empty, "Attach at least one report, or mark the day as no sale.");
+            ModelState.AddModelError(error.Field ?? string.Empty, error.Message);
         }
 
         if (!ModelState.IsValid)
@@ -403,7 +466,7 @@ public class EodController : Controller
         return RedirectToPreparation(input.StoreId);
     }
 
-    private async Task<EodInvoicePage> LoadInvoicePageAsync(int storeId, DateTime receiptDate, bool storeLocked, int? invoiceId)
+    private async Task<EodInvoicePage> LoadInvoicePageAsync(int storeId, DateTime receiptDate, bool storeLocked, int? invoiceId, int? eodFileId = null)
     {
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
@@ -424,6 +487,10 @@ public class EodController : Controller
         {
             entry.ReceiptNo = await _invoices.NextReceiptNoAsync(storeId);
             entry.ReceiptDate = receiptDate.Date;
+            if (eodFileId is > 0)
+            {
+                entry.EodFileId = eodFileId;
+            }
         }
 
         var vendors = (await _vendors.GetAllAsync()).ToList();
@@ -438,6 +505,7 @@ public class EodController : Controller
 
         var access = await _gate.TransactionAsync(User, storeId, receiptDate);
         ViewBag.EditNote = access.Note;
+        var attachments = await _eod.GetInvoiceAttachmentsAsync(storeId, receiptDate);
         return new EodInvoicePage
         {
             StoreId = storeId,
@@ -447,29 +515,16 @@ public class EodController : Controller
             ReceiptDate = receiptDate.Date,
             Entry = entry,
             Invoices = await _invoices.ListAsync(storeId, receiptDate),
+            PurchaseFiles = attachments.SelectMany(group => group.Files).ToList(),
             Vendors = vendors.OrderBy(vendor => vendor.VendorName).ToList(),
-            Staff = (await _users.GetAllAsync()).Where(user => user.IsActive).OrderBy(user => user.FullName).ToList(),
-            Attachments = await _eod.GetInvoiceAttachmentsAsync(storeId, receiptDate),
-            EnteredDates = await EnteredDatesAsync(storeId, receiptDate)
+            Staff = (await _users.GetAllAsync())
+                .Where(user => (user.IsActive && user.StoreId == storeId)
+                    || user.UserId == entry.CheckedByUserId
+                    || user.UserId == entry.VerifiedByUserId)
+                .OrderBy(user => user.FullName)
+                .ToList(),
+            Attachments = attachments
         };
-    }
-
-    private async Task<IReadOnlyList<DateTime>> EnteredDatesAsync(int storeId, DateTime current)
-    {
-        var dates = (await _eod.ListEnteredDatesAsync(storeId)).ToList();
-        foreach (var started in await _gate.ListStartedAsync(storeId))
-        {
-            if (dates.All(date => date.Date != started.Date))
-            {
-                dates.Add(started.Date);
-            }
-        }
-        if (dates.All(date => date.Date != current.Date))
-        {
-            dates.Add(current.Date);
-        }
-
-        return dates.OrderByDescending(date => date).ToList();
     }
 
     private static EodInvoicePage EmptyInvoicePage(DateTime receiptDate) => new()

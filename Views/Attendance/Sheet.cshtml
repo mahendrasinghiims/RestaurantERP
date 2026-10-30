@@ -118,6 +118,56 @@ else
             </div>
         </div>
 
+        @if (Model.ShowLabor)
+        {
+            <div class="panel" id="laborPanel"
+                 data-house="@Model.HouseType"
+                 data-other="@Model.OtherHousePayrollHours.ToString("0.00", culture)"
+                 data-restaurant="@Model.RestaurantNetSale.ToString("0.00", culture)"
+                 data-skip="@Model.SkipNetSale.ToString("0.00", culture)"
+                 data-uber="@Model.UberNetSale.ToString("0.00", culture)"
+                 data-doordash="@Model.DoordashNetSale.ToString("0.00", culture)">
+                <div class="panel-head">
+                    <h3>Labor calculation</h3>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle mb-0 labor-summary">
+                        <tbody>
+                            <tr>
+                                <th>Total employees</th>
+                                <td class="text-end" id="laborEmployees">@Model.Employees.Count</td>
+                            </tr>
+                            <tr>
+                                <th>Total hours</th>
+                                <td class="text-end" id="laborHours">@Model.SheetPayrollHours.ToString("0.00", culture)</td>
+                            </tr>
+                            <tr>
+                                <th>Total FOH hours</th>
+                                <td class="text-end" id="laborFoh">@Model.FohPayrollHours.ToString("0.00", culture)</td>
+                            </tr>
+                            <tr>
+                                <th>Total HOH hours</th>
+                                <td class="text-end" id="laborHoh">@Model.HohPayrollHours.ToString("0.00", culture)</td>
+                            </tr>
+                            <tr>
+                                <th>Grand total</th>
+                                <td class="text-end" id="laborGrand">@Model.GrandHours.ToString("0.00", culture)</td>
+                            </tr>
+                            <tr>
+                                <th>Total Res sales / Skip / Uber / Doordash — excluding taxes</th>
+                                <td class="text-end" id="laborSales">@Model.SalesExcludingTaxes.ToString("0.00", culture)</td>
+                            </tr>
+                            <tr>
+                                <th>Labor cost percentage</th>
+                                <td class="text-end" id="laborPercent">@Percent(Model.LaborCostPercent)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-muted small mb-0 mt-2">Taken from EOD Preparation net sale, excluding GST and PST. Sales = Restaurant + Skip + Uber + Doordash. Labor cost % = grand total hours × 20 / sales × 100.</p>
+            </div>
+        }
+
         @if (Model.CanEdit)
         {
             <div class="mb-4">
@@ -130,6 +180,9 @@ else
 @functions {
     private static string Format(decimal? hours)
         => hours.HasValue ? hours.Value.ToString("0.##", CultureInfo.InvariantCulture) : string.Empty;
+
+    private static string Percent(decimal? value)
+        => value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) + "%" : "—";
 }
 
 @section Scripts {
@@ -147,10 +200,47 @@ else
             document.querySelectorAll('.hour-input').forEach(function (input) {
                 attendanceTotal(input.dataset.kind, input.dataset.user);
             });
+            refreshLabor();
+        }
+        function laborAmount(value) {
+            const number = parseFloat(value);
+            return isNaN(number) ? 0 : number;
+        }
+        function laborText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function refreshLabor() {
+            const panel = document.getElementById('laborPanel');
+            if (!panel) return;
+            let sheet = 0;
+            const employees = new Set();
+            document.querySelectorAll('input[data-kind="payroll"]').forEach(function (input) {
+                employees.add(input.dataset.user);
+                if (input.value.trim() === '') return;
+                sheet += laborAmount(input.value);
+            });
+            const other = laborAmount(panel.dataset.other);
+            const hohSheet = panel.dataset.house === 'HOH';
+            const foh = hohSheet ? other : sheet;
+            const hoh = hohSheet ? sheet : other;
+            const sales = laborAmount(panel.dataset.restaurant)
+                + laborAmount(panel.dataset.skip)
+                + laborAmount(panel.dataset.uber)
+                + laborAmount(panel.dataset.doordash);
+            const grand = foh + hoh;
+            const percent = sales === 0 ? '—' : laborText(grand * 20 / sales * 100) + '%';
+            document.getElementById('laborEmployees').textContent = String(employees.size);
+            document.getElementById('laborHours').textContent = laborText(sheet);
+            document.getElementById('laborFoh').textContent = laborText(foh);
+            document.getElementById('laborHoh').textContent = laborText(hoh);
+            document.getElementById('laborGrand').textContent = laborText(grand);
+            document.getElementById('laborSales').textContent = laborText(sales);
+            document.getElementById('laborPercent').textContent = percent;
         }
         document.querySelectorAll('.hour-input').forEach(function (input) {
             input.addEventListener('input', function () {
                 attendanceTotal(input.dataset.kind, input.dataset.user);
+                refreshLabor();
             });
         });
         refreshTotals();

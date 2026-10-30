@@ -44,6 +44,8 @@ public class EodInvoiceEntry
 
     public int? VendorId { get; set; }
 
+    public int? EodFileId { get; set; }
+
     [StringLength(250)]
     public string? Address { get; set; }
 
@@ -63,6 +65,11 @@ public class EodInvoiceListItem
     public int EodInvoiceId { get; set; }
     public string ReceiptNo { get; set; } = string.Empty;
     public string? InvoiceNo { get; set; }
+    public int? EodFileId { get; set; }
+    public string? VendorName { get; set; }
+    public decimal? InvoiceAmount { get; set; }
+    public decimal? InvoiceGstAmount { get; set; }
+    public decimal TotalInvoiceAmount => (InvoiceAmount ?? 0m) + (InvoiceGstAmount ?? 0m);
     public string Label => string.IsNullOrWhiteSpace(InvoiceNo) ? ReceiptNo : InvoiceNo!;
 }
 
@@ -75,8 +82,8 @@ public class EodInvoicePage
     public DateTime ReceiptDate { get; set; }
     public EodInvoiceEntry Entry { get; set; } = new();
     public IReadOnlyList<EodInvoiceListItem> Invoices { get; set; } = [];
+    public IReadOnlyList<EodFileItem> PurchaseFiles { get; set; } = [];
     public IReadOnlyList<Vendor> Vendors { get; set; } = [];
     public IReadOnlyList<AppUser> Staff { get; set; } = [];
     public IReadOnlyList<EodAttachmentGroup> Attachments { get; set; } = [];
-    public IReadOnlyList<DateTime> EnteredDates { get; set; } = [];
 }

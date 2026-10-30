@@ -164,10 +164,17 @@ WHERE child.MenuKey = N'eod-cash-management'
   AND (ISNULL(child.ParentMenuId, 0) <> parent.MenuId OR child.SortOrder <> 16);
 GO
 
+DELETE mr
+FROM dbo.MenuRoles mr
+INNER JOIN dbo.Menus m ON m.MenuId = mr.MenuId
+WHERE m.MenuKey = N'eod-cash-management'
+  AND mr.RoleCode = N'SSVR';
+GO
+
 INSERT INTO dbo.MenuRoles (MenuId, RoleCode)
 SELECT m.MenuId, r.RoleCode
 FROM dbo.Menus m
-INNER JOIN dbo.Roles r ON r.RoleCode IN (N'DEO', N'SSVR', N'AUDITOR', N'ADMIN', N'SUPERADMIN')
+INNER JOIN dbo.Roles r ON r.RoleCode IN (N'DEO', N'AUDITOR', N'ADMIN', N'SUPERADMIN')
 WHERE m.MenuKey = N'eod-cash-management'
   AND NOT EXISTS (
       SELECT 1

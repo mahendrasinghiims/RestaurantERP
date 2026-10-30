@@ -59,6 +59,8 @@ public class AttendanceDayRow
 
 public class AttendanceSheetPage
 {
+    public const decimal HourlyLaborRate = 20m;
+
     public string HouseType { get; set; } = AttendanceTypes.Foh;
     public int StoreId { get; set; }
     public string? StoreName { get; set; }
@@ -67,8 +69,30 @@ public class AttendanceSheetPage
     public DateTime WorkDate { get; set; }
     public IReadOnlyList<AttendanceEmployee> Employees { get; set; } = [];
     public IReadOnlyList<AttendanceDayRow> Days { get; set; } = [];
+    public bool ShowLabor { get; set; }
+    public decimal OtherHousePayrollHours { get; set; }
+    public decimal RestaurantNetSale { get; set; }
+    public decimal SkipNetSale { get; set; }
+    public decimal UberNetSale { get; set; }
+    public decimal DoordashNetSale { get; set; }
 
     public string ActionName => HouseType == AttendanceTypes.Hoh ? "Hoh" : "Foh";
+
+    public bool IsHoh => HouseType == AttendanceTypes.Hoh;
+
+    public decimal SheetPayrollHours => Days.SelectMany(day => day.Cells).Sum(cell => cell.PayrollHours ?? 0m);
+
+    public decimal FohPayrollHours => IsHoh ? OtherHousePayrollHours : SheetPayrollHours;
+
+    public decimal HohPayrollHours => IsHoh ? SheetPayrollHours : OtherHousePayrollHours;
+
+    public decimal SalesExcludingTaxes
+        => RestaurantNetSale + SkipNetSale + UberNetSale + DoordashNetSale;
+
+    public decimal GrandHours => FohPayrollHours + HohPayrollHours;
+
+    public decimal? LaborCostPercent
+        => SalesExcludingTaxes == 0m ? null : GrandHours * HourlyLaborRate / SalesExcludingTaxes * 100m;
 }
 
 public class AttendanceSaveInput

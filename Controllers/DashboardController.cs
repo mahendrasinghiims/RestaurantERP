@@ -17,6 +17,7 @@ public class DashboardController : Controller
     private readonly StoreRepository _stores;
     private readonly EodRepository _eod;
     private readonly EntryGate _gate;
+    private readonly EntryFormCheck _forms;
     private readonly EntryDateSession _entryDate;
 
     public DashboardController(
@@ -26,6 +27,7 @@ public class DashboardController : Controller
         StoreRepository stores,
         EodRepository eod,
         EntryGate gate,
+        EntryFormCheck forms,
         EntryDateSession entryDate)
     {
         _reports = reports;
@@ -34,6 +36,7 @@ public class DashboardController : Controller
         _stores = stores;
         _eod = eod;
         _gate = gate;
+        _forms = forms;
         _entryDate = entryDate;
     }
 
@@ -53,6 +56,8 @@ public class DashboardController : Controller
         ViewBag.CashEntered = false;
         ViewBag.SsvrConsolidated = false;
         ViewBag.DeoConsolidated = false;
+        ViewBag.SsvrForms = Array.Empty<EntryFormStatus>();
+        ViewBag.DeoForms = Array.Empty<EntryFormStatus>();
         if (_entryDate.Date is DateTime date && store.StoreId > 0)
         {
             ViewBag.SalesEntered = await _sales.HasEntryAsync(store.StoreId, date);
@@ -60,16 +65,19 @@ public class DashboardController : Controller
             var consolidation = await _gate.GetConsolidationAsync(store.StoreId, date);
             ViewBag.SsvrConsolidated = consolidation.SsvrConsolidated;
             ViewBag.DeoConsolidated = consolidation.DeoConsolidated;
+            var role = User.GetRoleCode();
+            if (role is RoleCodes.Ssvr or RoleCodes.Auditor or RoleCodes.Admin or RoleCodes.SuperAdmin)
+            {
+                ViewBag.SsvrForms = await _forms.SsvrAsync(store.StoreId, date);
+            }
+
+            if (role is RoleCodes.Deo or RoleCodes.Auditor or RoleCodes.Admin or RoleCodes.SuperAdmin)
+            {
+                ViewBag.DeoForms = await _forms.DeoAsync(store.StoreId, date);
+            }
         }
 
         await PopulateStoresAsync(store.StoreId);
-        var started = store.StoreId > 0
-            ? await _gate.ListStartedAsync(store.StoreId)
-            : Array.Empty<DateTime>();
-        ViewBag.StartedDates = started;
-        ViewBag.EnteredDates = store.StoreId > 0
-            ? await _eod.ListEnteredDatesAsync(store.StoreId)
-            : Array.Empty<DateTime>();
         return View(stats);
     }
 
@@ -90,25 +98,29 @@ public class DashboardController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var savedDates = await _eod.ListEnteredDatesAsync(store.StoreId);
+        var openingSavedDay = savedDates.Any(date => date.Date == entryDate.Date);
+        var openedMessage = openingSavedDay
+            ? $"Opened {entryDate:dddd, dd MMM yyyy}. Saved entries for this date are shown."
+            : $"Opened {entryDate:dddd, dd MMM yyyy}. Enter new data for this date.";
+
         if (User.IsInRole(RoleCodes.Ssvr))
         {
             await _gate.StartAsync(store.StoreId, entryDate.Date, User.GetUserId());
             _entryDate.Set(entryDate.Date, store.StoreId);
-            TempData["Success"] = $"Entry started for {entryDate:dddd, dd MMM yyyy}. Enter attendance and EOD preparation. DEO enters the other forms for this date.";
+            TempData["Success"] = openedMessage;
             return RedirectToAction(nameof(Index));
         }
 
         if (User.IsInRole(RoleCodes.Deo))
         {
             _entryDate.Set(entryDate.Date, store.StoreId);
-            TempData["Success"] = $"Opened {entryDate:dddd, dd MMM yyyy}. Saved entries for this store are filled in.";
+            TempData["Success"] = openedMessage;
             return RedirectToAction(nameof(Index));
         }
 
         var current = _entryDate.Date;
         var currentStore = _entryDate.StoreId ?? store.StoreId;
-        var savedDates = await _eod.ListEnteredDatesAsync(store.StoreId);
-        var openingSavedDay = savedDates.Any(date => date.Date == entryDate.Date);
         var deoConsolidated = current is not null
             && currentStore > 0
             && await _gate.IsDeoConsolidatedAsync(currentStore, current.Value);
@@ -124,9 +136,7 @@ public class DashboardController : Controller
         }
 
         _entryDate.Set(entryDate.Date, store.StoreId);
-        TempData["Success"] = openingSavedDay
-            ? $"Opened {entryDate:dddd, dd MMM yyyy}. Saved entries for this store are filled in."
-            : $"Data entry date is {entryDate:dddd, dd MMM yyyy}.";
+        TempData["Success"] = openedMessage;
         return RedirectToAction(nameof(Index));
     }
 
@@ -149,6 +159,14 @@ public class DashboardController : Controller
         if (store.Error is not null || store.StoreId <= 0)
         {
             TempData["Error"] = store.Error ?? "Select a store for data entry.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var forms = await _forms.ForRoleAsync(store.StoreId, entryDate, User.GetRoleCode());
+        var pending = EntryFormCheck.PendingMessage(forms);
+        if (pending.Length > 0)
+        {
+            TempData["Error"] = pending;
             return RedirectToAction(nameof(Index));
         }
 

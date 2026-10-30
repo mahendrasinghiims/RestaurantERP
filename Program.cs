@@ -13,11 +13,9 @@ builder.Services.AddSession(options =>
 {
     options.Cookie.Name = "RestaurantERP.Entry";
     options.Cookie.HttpOnly = true;
+    options.Cookie.Path = "/";
+    options.Cookie.SameSite = SameSiteMode.Lax;
     options.IdleTimeout = TimeSpan.FromHours(12);
-    if (!string.IsNullOrWhiteSpace(pathBase))
-    {
-        options.Cookie.Path = pathBase;
-    }
 });
 builder.Services.AddScoped<EntryDateSession>();
 builder.Services.AddSingleton<SqlHelper>();
@@ -40,6 +38,7 @@ builder.Services.AddScoped<InvoiceRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
 builder.Services.AddScoped<EntryStartRepository>();
 builder.Services.AddScoped<EntryGate>();
+builder.Services.AddScoped<EntryFormCheck>();
 builder.Services.AddHttpClient<OneDriveUploader>(client =>
 {
     client.Timeout = TimeSpan.FromMinutes(10);
@@ -59,10 +58,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.Cookie.Name = "RestaurantERP.Auth";
         options.Cookie.HttpOnly = true;
-        if (!string.IsNullOrWhiteSpace(pathBase))
-        {
-            options.Cookie.Path = pathBase;
-        }
+        options.Cookie.Path = "/";
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     });
 
 builder.Services.AddAuthorization();
@@ -78,6 +76,11 @@ using (var scope = app.Services.CreateScope())
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
+}
+
+if (!string.IsNullOrWhiteSpace(pathBase))
+{
+    app.UsePathBase(pathBase);
 }
 
 app.UseStaticFiles();
