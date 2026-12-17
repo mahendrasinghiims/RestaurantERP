@@ -107,7 +107,7 @@ public class EodController : Controller
             return Forbid();
         }
 
-        var access = await _gate.TransactionAsync(User, storeId, eodDate);
+        var access = await _gate.TransactionAsync(User, storeId, eodDate, EntryForms.Invoice);
         if (!access.CanEdit)
         {
             var blocked = await LoadInvoicePageAsync(storeId, eodDate, StoreIsLocked(), entry.EodInvoiceId);
@@ -453,17 +453,25 @@ public class EodController : Controller
             return View("Preparation", page);
         }
 
-        var result = await _eod.SaveAsync(input, User.GetUserId());
-        if (!result.Success)
+        try
         {
-            ModelState.AddModelError(string.Empty, result.Message);
+            var result = await _eod.SaveAsync(input, User.GetUserId());
+            if (!result.Success)
+            {
+                ModelState.AddModelError(string.Empty, result.Message);
+                return View("Preparation", page);
+            }
+
+            await _audit.InsertAsync(User.GetUserId(), User.GetUsername(), User.GetRoleCode(),
+                "EOD_SAVE", "EodPreparation", result.EodId, input.StoreId, result.Message, Ip());
+            TempData["Success"] = result.Message;
+            return RedirectToPreparation(input.StoreId);
+        }
+        catch (Exception ex)
+        {
+            ModelState.AddModelError(string.Empty, "EOD could not be saved. " + ex.Message);
             return View("Preparation", page);
         }
-
-        await _audit.InsertAsync(User.GetUserId(), User.GetUsername(), User.GetRoleCode(),
-            "EOD_SAVE", "EodPreparation", result.EodId, input.StoreId, result.Message, Ip());
-        TempData["Success"] = result.Message;
-        return RedirectToPreparation(input.StoreId);
     }
 
     private async Task<EodInvoicePage> LoadInvoicePageAsync(int storeId, DateTime receiptDate, bool storeLocked, int? invoiceId, int? eodFileId = null)
@@ -503,7 +511,7 @@ public class EodController : Controller
             }
         }
 
-        var access = await _gate.TransactionAsync(User, storeId, receiptDate);
+        var access = await _gate.TransactionAsync(User, storeId, receiptDate, EntryForms.Invoice);
         ViewBag.EditNote = access.Note;
         var attachments = await _eod.GetInvoiceAttachmentsAsync(storeId, receiptDate);
         return new EodInvoicePage
@@ -542,7 +550,7 @@ public class EodController : Controller
     {
         var (page, _) = await _eod.GetAsync(storeId, eodDate);
         page.StoreLocked = storeLocked;
-        var access = await _gate.SsvrTask(User, storeId, eodDate, page.IsLocked);
+        var access = await _gate.SsvrTask(User, storeId, eodDate, page.IsLocked, EntryForms.EodPreparation);
         page.CanEdit = access.CanEdit;
         ViewBag.EditNote = access.Note;
         var store = await _stores.GetByIdAsync(storeId);

@@ -45,6 +45,10 @@ public class DatabaseInitializer
         await EnsureInvoicesAsync(app);
         await MoveDailyEntryMenusUnderEodAsync(app);
         await EnsureRoleWorkflowAsync(app);
+        await EnsureFormReviewAsync(app);
+        await EnsureUberAsync(app);
+        await EnsureSkipAsync(app);
+        await EnsureDoorDashAsync(app);
     }
 
     private async Task SeedLookupsAsync(string connectionString)
@@ -378,6 +382,82 @@ public class DatabaseInitializer
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Role workflow was not applied.");
+        }
+    }
+
+    private async Task EnsureFormReviewAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "19_FormReview.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Form review script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Form review workflow was not applied.");
+        }
+    }
+
+    private async Task EnsureUberAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "20_Uber.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Uber script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Uber schema was not applied.");
+        }
+    }
+
+    private async Task EnsureSkipAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "21_Skip.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("Skip script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Skip schema was not applied.");
+        }
+    }
+
+    private async Task EnsureDoorDashAsync(string connectionString)
+    {
+        var scriptPath = Path.Combine(_environment.ContentRootPath, "Database", "22_DoorDash.sql");
+        if (!File.Exists(scriptPath))
+        {
+            _logger.LogWarning("DoorDash script was not found at {ScriptPath}.", scriptPath);
+            return;
+        }
+
+        try
+        {
+            await ExecuteScriptAsync(connectionString, scriptPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "DoorDash schema was not applied.");
         }
     }
 

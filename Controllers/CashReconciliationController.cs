@@ -66,7 +66,7 @@ public class CashReconciliationController : Controller
             return Forbid();
         }
 
-        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate);
+        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate, EntryForms.CashReconciliation);
         if (!access.CanEdit)
         {
             TempData["Error"] = access.Note;
@@ -112,7 +112,7 @@ public class CashReconciliationController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
-        var access = await _gate.TransactionAsync(User, storeId, saleDate);
+        var access = await _gate.TransactionAsync(User, storeId, saleDate, EntryForms.CashReconciliation);
         ViewBag.EditNote = access.Note;
         return new CashReconciliationPage
         {

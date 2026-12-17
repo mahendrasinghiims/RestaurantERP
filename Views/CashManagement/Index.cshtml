@@ -26,12 +26,16 @@
             }
         </div>
         <div class="col-md-8">
-            <p class="text-muted mb-0">This sheet is for the entry date chosen on the dashboard. Net cash sales, cash in hand, running cash, and the final balance are calculated. Yellow cells carry the running balance.</p>
+            <p class="text-muted mb-0">SSVR enters this sheet for the entry date chosen on the dashboard. Net cash sales, cash in hand, running cash, and the final balance are calculated. Yellow cells carry the running balance.</p>
         </div>
     </form>
     @if (Model.StoreId > 0 && !Model.CanEdit)
     {
         <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This cash management sheet cannot be edited with your current role.")</div>
+    }
+    else if (Model.StoreId > 0 && !string.IsNullOrWhiteSpace(ViewBag.EditNote as string))
+    {
+        <div class="alert alert-warning mt-3 mb-0">@ViewBag.EditNote</div>
     }
 </div>
 
@@ -160,3 +164,10 @@ else
         recalcCashManagement();
     </script>
 }
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_RecentEntries" model="Model.Recent" />
+}
+
+@await Component.InvokeAsync("AuditorDecision", new { storeId = Model.StoreId, entryDate = Model.SaleDate, formKey = EntryForms.CashManagement })

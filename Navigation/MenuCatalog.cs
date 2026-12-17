@@ -19,6 +19,7 @@ public static class MenuCatalog
     public static IReadOnlyList<NavMenuItem> All { get; } =
     [
         Link("dashboard", "Dashboard", "bi-grid-1x2", "Dashboard", "Index", 10, AllRoles),
+        Link("auditor-review", "Auditor review", "bi-clipboard-data", "Auditor", "Index", 15, AuditRoles),
         Group("reports", "Daily reports", "bi-journal-text", 20,
         [
             Link("reports-list", "All reports", "bi-list-ul", "DailyReport", "Index", 10, DeoTaskRoles),
@@ -29,8 +30,11 @@ public static class MenuCatalog
             Link("eod-invoice", "Invoice", "bi-receipt", "Eod", "Invoice", 10, DeoTaskRoles),
             Link("reports-sales", "Daily sales", "bi-table", "DailySales", "Index", 12, DeoTaskRoles),
             Link("reports-cash", "Cash reconciliation", "bi-cash-coin", "CashReconciliation", "Index", 14, DeoTaskRoles),
-            Link("eod-cash-management", "Cash management", "bi-wallet2", "CashManagement", "Index", 16, DeoTaskRoles),
+            Link("eod-cash-management", "Cash management", "bi-wallet2", "CashManagement", "Index", 16, SsvrTaskRoles),
             Link("eod-preparation", "EOD Preparation", "bi-clipboard-check", "Eod", "Preparation", 20, SsvrTaskRoles),
+            Link("eod-uber", "Uber", "bi-car-front", "Uber", "Index", 22, DeoTaskRoles),
+            Link("eod-skip", "Skip", "bi-bag", "Skip", "Index", 24, DeoTaskRoles),
+            Link("eod-doordash", "DoorDash", "bi-bag-check", "DoorDash", "Index", 26, DeoTaskRoles),
             Link("eod-discount", "Discount summary", "bi-percent", "DiscountSummary", "Index", 30, DeoTaskRoles),
             Link("eod-settlement", "Settlement", "bi-bank", "Settlement", "Index", 40, DeoTaskRoles)
         ]),

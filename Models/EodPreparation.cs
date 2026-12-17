@@ -41,6 +41,19 @@ public static class EodMandatoryReports
     }
 }
 
+public static class EodInvoiceReports
+{
+    public static readonly IReadOnlyList<(string Name, string[] Matches)> All =
+    [
+        ("Purchase Invoice", ["Purchase Invoice"]),
+        ("Return Invoice", ["Return Invoice"]),
+        ("Credit Invoice", ["Credit Invoice"])
+    ];
+
+    public static bool IsInvoice(string? reportType)
+        => All.Any(report => EodMandatoryReports.Matches(reportType, report.Matches));
+}
+
 public class EodFileItem
 {
     public int EodFileId { get; set; }

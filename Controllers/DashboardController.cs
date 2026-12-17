@@ -19,6 +19,7 @@ public class DashboardController : Controller
     private readonly EntryGate _gate;
     private readonly EntryFormCheck _forms;
     private readonly EntryDateSession _entryDate;
+    private readonly FormReviewWorkflow _reviews;
 
     public DashboardController(
         DailyReportRepository reports,
@@ -28,7 +29,8 @@ public class DashboardController : Controller
         EodRepository eod,
         EntryGate gate,
         EntryFormCheck forms,
-        EntryDateSession entryDate)
+        EntryDateSession entryDate,
+        FormReviewWorkflow reviews)
     {
         _reports = reports;
         _sales = sales;
@@ -38,6 +40,7 @@ public class DashboardController : Controller
         _gate = gate;
         _forms = forms;
         _entryDate = entryDate;
+        _reviews = reviews;
     }
 
     public async Task<IActionResult> Index()
@@ -58,11 +61,12 @@ public class DashboardController : Controller
         ViewBag.DeoConsolidated = false;
         ViewBag.SsvrForms = Array.Empty<EntryFormStatus>();
         ViewBag.DeoForms = Array.Empty<EntryFormStatus>();
+        EntryConsolidation? consolidation = null;
         if (_entryDate.Date is DateTime date && store.StoreId > 0)
         {
             ViewBag.SalesEntered = await _sales.HasEntryAsync(store.StoreId, date);
             ViewBag.CashEntered = await _cash.HasEntryAsync(store.StoreId, date);
-            var consolidation = await _gate.GetConsolidationAsync(store.StoreId, date);
+            consolidation = await _gate.GetConsolidationAsync(store.StoreId, date);
             ViewBag.SsvrConsolidated = consolidation.SsvrConsolidated;
             ViewBag.DeoConsolidated = consolidation.DeoConsolidated;
             var role = User.GetRoleCode();
@@ -77,13 +81,21 @@ public class DashboardController : Controller
             }
         }
 
+        var review = await _reviews.ForDashboardAsync(User, store.StoreId, _entryDate.Date, consolidation);
+        FormReviewWorkflow.Apply((IEnumerable<EntryFormStatus>)ViewBag.SsvrForms, review.AllDateForms);
+        FormReviewWorkflow.Apply((IEnumerable<EntryFormStatus>)ViewBag.DeoForms, review.AllDateForms);
+        ViewBag.Review = review;
+        ViewBag.EntrySequence = store.StoreId > 0 && User.IsInAnyRole(RoleCodes.Ssvr, RoleCodes.Deo)
+            ? await _gate.SequenceAsync(store.StoreId, User.GetRoleCode())
+            : EntryDateSequence.Unset;
+
         await PopulateStoresAsync(store.StoreId);
         return View(stats);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetEntryDate(DateTime entryDate, int storeId)
+    public async Task<IActionResult> SetEntryDate(DateTime entryDate, int storeId, bool openReview = false, bool fromHistory = false, string? returnUrl = null)
     {
         if (entryDate.Year is < 2000 or > 2100)
         {
@@ -100,23 +112,37 @@ public class DashboardController : Controller
 
         var savedDates = await _eod.ListEnteredDatesAsync(store.StoreId);
         var openingSavedDay = savedDates.Any(date => date.Date == entryDate.Date);
-        var openedMessage = openingSavedDay
-            ? $"Opened {entryDate:dddd, dd MMM yyyy}. Saved entries for this date are shown."
-            : $"Opened {entryDate:dddd, dd MMM yyyy}. Enter new data for this date.";
+        var openedMessage = fromHistory
+            ? $"Opened {entryDate:dddd, dd MMM yyyy}."
+            : openingSavedDay
+                ? $"Opened {entryDate:dddd, dd MMM yyyy}. Saved entries for this date are shown."
+                : $"Opened {entryDate:dddd, dd MMM yyyy}. Enter new data for this date.";
 
-        if (User.IsInRole(RoleCodes.Ssvr))
+        if (User.IsInRole(RoleCodes.Ssvr) || User.IsInRole(RoleCodes.Deo))
         {
-            await _gate.StartAsync(store.StoreId, entryDate.Date, User.GetUserId());
-            _entryDate.Set(entryDate.Date, store.StoreId);
-            TempData["Success"] = openedMessage;
-            return RedirectToAction(nameof(Index));
-        }
+            var sequence = await _gate.SequenceAsync(store.StoreId, User.GetRoleCode());
+            if (!sequence.HasStart)
+            {
+                await _gate.SetInitialDateAsync(store.StoreId, entryDate.Date, User.GetUserId());
+                openedMessage = $"Initial data entry date is {entryDate:dddd, dd MMM yyyy}. Each following day opens after this date is finished.";
+            }
+            else if (!sequence.CanView(entryDate))
+            {
+                TempData["Error"] = sequence.BlockMessage(entryDate);
+                return RedirectToAction(nameof(Index));
+            }
+            else if (entryDate.Date < sequence.InitialDate)
+            {
+                openedMessage = $"Opened {entryDate:dddd, dd MMM yyyy}. {sequence.ViewOnlyNote}";
+                return Opened(entryDate, store.StoreId, openedMessage, returnUrl, openReview);
+            }
 
-        if (User.IsInRole(RoleCodes.Deo))
-        {
-            _entryDate.Set(entryDate.Date, store.StoreId);
-            TempData["Success"] = openedMessage;
-            return RedirectToAction(nameof(Index));
+            if (User.IsInRole(RoleCodes.Ssvr))
+            {
+                await _gate.StartAsync(store.StoreId, entryDate.Date, User.GetUserId());
+            }
+
+            return Opened(entryDate, store.StoreId, openedMessage, returnUrl, openReview);
         }
 
         var current = _entryDate.Date;
@@ -124,7 +150,8 @@ public class DashboardController : Controller
         var deoConsolidated = current is not null
             && currentStore > 0
             && await _gate.IsDeoConsolidatedAsync(currentStore, current.Value);
-        if (current is not null && current.Value.Date != entryDate.Date && currentStore > 0 && !openingSavedDay && !deoConsolidated)
+        var openingReview = openReview && await _reviews.HasAnyAsync(store.StoreId, entryDate.Date);
+        if (current is not null && current.Value.Date != entryDate.Date && currentStore > 0 && !openingSavedDay && !deoConsolidated && !openingReview && !fromHistory)
         {
             var salesEntered = await _sales.HasEntryAsync(currentStore, current.Value);
             var cashEntered = await _cash.HasEntryAsync(currentStore, current.Value);
@@ -135,8 +162,18 @@ public class DashboardController : Controller
             }
         }
 
-        _entryDate.Set(entryDate.Date, store.StoreId);
-        TempData["Success"] = openedMessage;
+        return Opened(entryDate, store.StoreId, openedMessage, returnUrl, openReview);
+    }
+
+    private IActionResult Opened(DateTime entryDate, int storeId, string message, string? returnUrl, bool openReview)
+    {
+        _entryDate.Set(entryDate.Date, storeId, openReview);
+        TempData["Success"] = message;
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return Redirect(returnUrl);
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -162,6 +199,13 @@ public class DashboardController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var sequence = await _gate.SequenceAsync(store.StoreId, User.GetRoleCode());
+        if (sequence.HasStart && !sequence.Allows(entryDate))
+        {
+            TempData["Error"] = sequence.BlockMessage(entryDate);
+            return RedirectToAction(nameof(Index));
+        }
+
         var forms = await _forms.ForRoleAsync(store.StoreId, entryDate, User.GetRoleCode());
         var pending = EntryFormCheck.PendingMessage(forms);
         if (pending.Length > 0)
@@ -173,7 +217,10 @@ public class DashboardController : Controller
         var result = await _gate.ConsolidateAsync(store.StoreId, entryDate, User.GetRoleCode(), User.GetUserId());
         if (result.Success)
         {
-            TempData["Success"] = result.Message;
+            var forwarded = await _reviews.OpenConsolidatedAsync(store.StoreId, entryDate, User.GetRoleCode(), User.GetUserId(), User.GetFullName());
+            TempData["Success"] = forwarded.Success
+                ? result.Message
+                : result.Message + " " + forwarded.Message;
         }
         else
         {

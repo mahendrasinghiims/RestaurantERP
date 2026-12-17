@@ -36,9 +36,14 @@ builder.Services.AddScoped<CashManagementRepository>();
 builder.Services.AddScoped<VendorRepository>();
 builder.Services.AddScoped<InvoiceRepository>();
 builder.Services.AddScoped<AttendanceRepository>();
+builder.Services.AddScoped<UberRepository>();
+builder.Services.AddScoped<SkipRepository>();
+builder.Services.AddScoped<DoorDashRepository>();
 builder.Services.AddScoped<EntryStartRepository>();
+builder.Services.AddScoped<FormReviewRepository>();
 builder.Services.AddScoped<EntryGate>();
 builder.Services.AddScoped<EntryFormCheck>();
+builder.Services.AddScoped<FormReviewWorkflow>();
 builder.Services.AddHttpClient<OneDriveUploader>(client =>
 {
     client.Timeout = TimeSpan.FromMinutes(10);

@@ -69,7 +69,7 @@ public class DailySalesController : Controller
             return Forbid();
         }
 
-        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate);
+        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate, EntryForms.DailySales);
         if (!access.CanEdit)
         {
             TempData["Error"] = access.Note;
@@ -115,7 +115,7 @@ public class DailySalesController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
-        var access = await _gate.TransactionAsync(User, storeId, saleDate);
+        var access = await _gate.TransactionAsync(User, storeId, saleDate, EntryForms.DailySales);
         ViewBag.EditNote = access.Note;
         return new DailySalesPage
         {

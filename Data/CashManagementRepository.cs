@@ -28,9 +28,20 @@ public class CashManagementRepository
             return new CashManagementEntry { SaleDate = saleDate.Date };
         }
 
-        var row = table.Rows[0];
-        return new CashManagementEntry
-        {
+        return Map(table.Rows[0]);
+    }
+
+    public async Task<IReadOnlyList<CashManagementEntry>> ListRecentAsync(int storeId, DateTime from, DateTime to)
+    {
+        var table = await _sql.QueryAsync("dbo.usp_CashManagement_ListRecent",
+            SqlHelper.P("@StoreId", storeId, SqlDbType.Int),
+            SqlHelper.P("@FromDate", from.Date, SqlDbType.Date),
+            SqlHelper.P("@ToDate", to.Date, SqlDbType.Date));
+        return table.AsEnumerable().Select(Map).ToList();
+    }
+
+    private static CashManagementEntry Map(DataRow row) => new()
+    {
             SaleDate = row.Field<DateTime>("SaleDate"),
             CashSales = Money(row, "CashSales"),
             TipsPool4 = Money(row, "TipsPool4"),
@@ -48,7 +59,6 @@ public class CashManagementRepository
             Uss = Money(row, "Uss"),
             PriorFinal = Money(row, "PriorFinal") ?? 0
         };
-    }
 
     public async Task<(bool Success, string Message)> SaveDayAsync(int storeId, CashManagementEntry day, int userId)
     {

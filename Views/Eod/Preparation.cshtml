@@ -38,6 +38,10 @@
     {
         <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This EOD cannot be edited with your current role.")</div>
     }
+    else if (Model.StoreId > 0 && !string.IsNullOrWhiteSpace(ViewBag.EditNote as string))
+    {
+        <div class="alert alert-warning mt-3 mb-0">@ViewBag.EditNote</div>
+    }
 </div>
 
 @if (Model.StoreId <= 0)
@@ -76,7 +80,7 @@ else
                 <tbody>
                     @{
                         var row = 1;
-                        var otherFiles = Model.Files.Where(file => !EodMandatoryReports.IsListed(file.ReportType)).ToList();
+                        var otherFiles = Model.Files.Where(file => !EodMandatoryReports.IsListed(file.ReportType) && !EodInvoiceReports.IsInvoice(file.ReportType)).ToList();
                     }
                     @foreach (var report in EodMandatoryReports.All)
                     {
@@ -147,7 +151,7 @@ else
                             <td></td>
                             <td>
                                 <select name="ReportType" class="form-select" form="eodAttach" required>
-                                    @foreach (var report in Model.ReportTypes)
+                                    @foreach (var report in Model.ReportTypes.Where(report => !EodInvoiceReports.IsInvoice(report)))
                                     {
                                         <option value="@report">@report</option>
                                     }
@@ -232,6 +236,104 @@ else
                 </tfoot>
             </table>
         </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head">
+            <h3>Invoice files</h3>
+        </div>
+        <p class="text-muted">Attach purchase, return, and credit invoices for this date. These files stay separate from the EOD reports above.</p>
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:4rem">SNo</th>
+                        <th>Invoice file</th>
+                        <th>Physical file name</th>
+                        <th>Remarks</th>
+                        <th style="width:7rem">Status</th>
+                        <th style="width:6rem">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var invoiceRow = 1;
+                    }
+                    @foreach (var report in EodInvoiceReports.All)
+                    {
+                        var files = Model.Files.Where(file => EodMandatoryReports.Matches(file.ReportType, report.Matches)).ToList();
+                        var attached = files.Count > 0;
+                        <tr>
+                            <td>@invoiceRow</td>
+                            <td>@report.Name</td>
+                            <td>
+                                @foreach (var item in files)
+                                {
+                                    <div><a asp-action="Download" asp-route-id="@item.EodFileId" target="_blank">@item.PhysicalName</a></div>
+                                }
+                            </td>
+                            <td>
+                                @foreach (var item in files)
+                                {
+                                    <div>@(string.IsNullOrWhiteSpace(item.Description) ? "" : item.Description)</div>
+                                }
+                            </td>
+                            <td>
+                                <span class="status-badge @(attached ? "status-attached" : "status-pending")">@(attached ? "Attached" : "Pending")</span>
+                            </td>
+                            <td>
+                                @if (Model.CanEdit)
+                                {
+                                    foreach (var item in files)
+                                    {
+                                        <form asp-action="DeleteFile" method="post" class="eod-delete-file">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.EodFileId" />
+                                            <input type="hidden" name="storeId" value="@Model.StoreId" />
+                                            <input type="hidden" name="eodDate" value="@dateValue" />
+                                            <button type="submit" class="eod-remove" title="Remove">X</button>
+                                        </form>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                        invoiceRow++;
+                    }
+                    @if (Model.CanEdit)
+                    {
+                        <tr class="eod-attach-row">
+                            <td></td>
+                            <td>
+                                <select name="ReportType" class="form-select" form="eodInvoiceAttach" required>
+                                    @foreach (var report in Model.ReportTypes.Where(EodInvoiceReports.IsInvoice))
+                                    {
+                                        <option value="@report">@report</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <input type="file" name="file" class="form-control" form="eodInvoiceAttach" required />
+                            </td>
+                            <td>
+                                <input type="text" name="Description" class="form-control" form="eodInvoiceAttach" maxlength="500" />
+                            </td>
+                            <td></td>
+                            <td>
+                                <button type="submit" class="btn btn-success" form="eodInvoiceAttach">Attach</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.CanEdit)
+        {
+            <form id="eodInvoiceAttach" asp-action="Attach" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="StoreId" value="@Model.StoreId" />
+                <input type="hidden" name="EodDate" value="@dateValue" />
+            </form>
+        }
     </div>
 
         <div class="panel">
@@ -374,6 +476,10 @@ else
         const eodAttach = document.getElementById('eodAttach');
         if (eodAttach) {
             eodAttach.addEventListener('submit', eodSaveDraft);
+        }
+        const eodInvoiceAttach = document.getElementById('eodInvoiceAttach');
+        if (eodInvoiceAttach) {
+            eodInvoiceAttach.addEventListener('submit', eodSaveDraft);
         }
         document.querySelectorAll('form.eod-delete-file').forEach(function (form) {
             form.addEventListener('submit', function (event) {

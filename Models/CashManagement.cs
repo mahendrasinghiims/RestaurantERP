@@ -49,6 +49,7 @@ public class CashManagementPage
     public DateTime SaleDate { get; set; }
     public CashManagementEntry Entry { get; set; } = new();
     public IReadOnlyList<EodAttachmentGroup> Attachments { get; set; } = [];
+    public RecentEntryList Recent { get; set; } = new();
 }
 
 public class CashManagementSaveInput

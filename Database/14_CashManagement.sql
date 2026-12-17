@@ -77,6 +77,50 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE dbo.usp_CashManagement_ListRecent
+    @StoreId  INT,
+    @FromDate DATE,
+    @ToDate   DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        d.SaleDate,
+        d.CashSales,
+        d.TipsPool4,
+        d.TipsPool2Kitchen,
+        d.TipsPool25Host,
+        d.SkipTipDiscount,
+        d.UberTipDiscount,
+        d.StoreSupplies,
+        d.RefundBillIssues,
+        d.SalaryToEmployee,
+        d.CashPaymentToMgt,
+        d.TipsPaidToEmployee,
+        d.OtherCashExpenses,
+        d.CashAddedByMgt,
+        d.Uss,
+        ISNULL((
+            SELECT SUM(
+                ISNULL(p.TipsPool4, 0) + ISNULL(p.TipsPool2Kitchen, 0) + ISNULL(p.TipsPool25Host, 0)
+                + ISNULL(p.SkipTipDiscount, 0) + ISNULL(p.UberTipDiscount, 0)
+                - ISNULL(p.StoreSupplies, 0) - ISNULL(p.RefundBillIssues, 0) - ISNULL(p.SalaryToEmployee, 0)
+                - ISNULL(p.CashPaymentToMgt, 0) - ISNULL(p.TipsPaidToEmployee, 0) - ISNULL(p.OtherCashExpenses, 0)
+                + ISNULL(p.CashAddedByMgt, 0)
+            )
+            FROM dbo.CashManagement p
+            WHERE p.StoreId = d.StoreId
+              AND p.SaleDate < d.SaleDate
+        ), 0) AS PriorFinal
+    FROM dbo.CashManagement d
+    WHERE d.StoreId = @StoreId
+      AND d.SaleDate >= @FromDate
+      AND d.SaleDate <= @ToDate
+    ORDER BY d.SaleDate DESC;
+END
+GO
+
 CREATE OR ALTER PROCEDURE dbo.usp_CashManagement_SaveDay
     @StoreId  INT,
     @SaleDate DATE,
@@ -168,13 +212,13 @@ DELETE mr
 FROM dbo.MenuRoles mr
 INNER JOIN dbo.Menus m ON m.MenuId = mr.MenuId
 WHERE m.MenuKey = N'eod-cash-management'
-  AND mr.RoleCode = N'SSVR';
+  AND mr.RoleCode = N'DEO';
 GO
 
 INSERT INTO dbo.MenuRoles (MenuId, RoleCode)
 SELECT m.MenuId, r.RoleCode
 FROM dbo.Menus m
-INNER JOIN dbo.Roles r ON r.RoleCode IN (N'DEO', N'AUDITOR', N'ADMIN', N'SUPERADMIN')
+INNER JOIN dbo.Roles r ON r.RoleCode IN (N'SSVR', N'AUDITOR', N'ADMIN', N'SUPERADMIN')
 WHERE m.MenuKey = N'eod-cash-management'
   AND NOT EXISTS (
       SELECT 1

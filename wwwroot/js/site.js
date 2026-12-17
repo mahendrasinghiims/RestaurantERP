@@ -213,7 +213,7 @@
         }
     });
 
-    const alerts = document.querySelectorAll('.alert:not(.form-validation)');
+    const alerts = document.querySelectorAll('.alert.alert-dismissible:not(.form-validation)');
     alerts.forEach(alert => {
         setTimeout(() => {
             const close = bootstrap.Alert.getOrCreateInstance(alert);

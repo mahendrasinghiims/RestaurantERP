@@ -1,0 +1,43 @@
+@model DashboardReview
+@if (!Model.ShowQueue || Model.Queue.Count == 0)
+{
+    return;
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Dates waiting for auditor review</h3>
+        <a asp-controller="Auditor" asp-action="Index">Open the full review</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Business date</th>
+                    <th>Store</th>
+                    <th>Forms under review</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Queue)
+            {
+                <tr>
+                    <td>@item.EntryDate.ToString("dd MMM yyyy")</td>
+                    <td>@item.StoreName</td>
+                    <td>@item.FormCount</td>
+                    <td class="text-end">
+                        <form method="post" asp-controller="Dashboard" asp-action="SetEntryDate">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="entryDate" value="@item.EntryDate.ToString("yyyy-MM-dd")" />
+                            <input type="hidden" name="storeId" value="@item.StoreId" />
+                            <input type="hidden" name="openReview" value="true" />
+                            <button type="submit" class="btn btn-sm btn-outline-dark">Open this date</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

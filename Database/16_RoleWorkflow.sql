@@ -70,6 +70,85 @@ BEGIN
 END
 GO
 
+CREATE OR ALTER PROCEDURE dbo.usp_EntryStart_ListOpen
+    @StoreId  INT,
+    @RoleCode NVARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT EntryDate
+    FROM dbo.EntryStarts
+    WHERE StoreId = @StoreId
+      AND (
+            (@RoleCode = N'SSVR' AND SsvrConsolidatedAt IS NULL)
+         OR (@RoleCode = N'DEO' AND DeoConsolidatedAt IS NULL)
+          )
+    ORDER BY EntryDate;
+END
+GO
+
+IF OBJECT_ID(N'dbo.EntrySequences', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.EntrySequences
+    (
+        StoreId          INT          NOT NULL PRIMARY KEY,
+        InitialEntryDate DATE         NOT NULL,
+        SetBy            INT          NOT NULL,
+        SetAt            DATETIME2(0) NOT NULL CONSTRAINT DF_EntrySequences_SetAt DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT FK_EntrySequences_Stores FOREIGN KEY (StoreId) REFERENCES dbo.Stores (StoreId),
+        CONSTRAINT FK_EntrySequences_Users FOREIGN KEY (SetBy) REFERENCES dbo.Users (UserId)
+    );
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_EntrySequence_Get
+    @StoreId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT InitialEntryDate
+    FROM dbo.EntrySequences
+    WHERE StoreId = @StoreId;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_EntrySequence_Save
+    @StoreId          INT,
+    @InitialEntryDate DATE,
+    @UserId           INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.EntrySequences WHERE StoreId = @StoreId)
+    BEGIN
+        INSERT INTO dbo.EntrySequences (StoreId, InitialEntryDate, SetBy)
+        VALUES (@StoreId, @InitialEntryDate, @UserId);
+    END
+END
+GO
+
+INSERT INTO dbo.EntrySequences (StoreId, InitialEntryDate, SetBy)
+SELECT firstStart.StoreId, firstStart.EntryDate, firstStart.StartedBy
+FROM dbo.EntryStarts firstStart
+INNER JOIN
+(
+    SELECT StoreId, MIN(EntryDate) AS EntryDate
+    FROM dbo.EntryStarts
+    GROUP BY StoreId
+) earliest
+    ON earliest.StoreId = firstStart.StoreId
+   AND earliest.EntryDate = firstStart.EntryDate
+WHERE NOT EXISTS
+(
+    SELECT 1
+    FROM dbo.EntrySequences sequenceRow
+    WHERE sequenceRow.StoreId = firstStart.StoreId
+);
+GO
+
 CREATE OR ALTER PROCEDURE dbo.usp_EntryConsolidate_Get
     @StoreId   INT,
     @EntryDate DATE
@@ -80,11 +159,17 @@ BEGIN
     SELECT
         CAST(CASE WHEN s.EntryStartId IS NULL THEN 0 ELSE 1 END AS BIT) AS IsStarted,
         CAST(CASE WHEN s.SsvrConsolidatedAt IS NULL THEN 0 ELSE 1 END AS BIT) AS SsvrConsolidated,
-        CAST(CASE WHEN s.DeoConsolidatedAt IS NULL THEN 0 ELSE 1 END AS BIT) AS DeoConsolidated
+        CAST(CASE WHEN s.DeoConsolidatedAt IS NULL THEN 0 ELSE 1 END AS BIT) AS DeoConsolidated,
+        s.SsvrConsolidatedBy,
+        ssvrUser.FullName AS SsvrConsolidatedByName,
+        s.DeoConsolidatedBy,
+        deoUser.FullName AS DeoConsolidatedByName
     FROM (SELECT 1 AS Anchor) d
     LEFT JOIN dbo.EntryStarts s
         ON s.StoreId = @StoreId
-       AND s.EntryDate = @EntryDate;
+       AND s.EntryDate = @EntryDate
+    LEFT JOIN dbo.Users ssvrUser ON ssvrUser.UserId = s.SsvrConsolidatedBy
+    LEFT JOIN dbo.Users deoUser ON deoUser.UserId = s.DeoConsolidatedBy;
 END
 GO
 
@@ -137,9 +222,9 @@ BEGIN
     END
 
     IF @RoleCode = N'SSVR'
-        SET @Message = N'SSVR consolidated this date. SSVR can no longer change it. Super Admin can still change it.';
+        SET @Message = N'SSVR consolidated this date and sent it to the auditor. SSVR cannot change it unless a form is returned.';
     ELSE
-        SET @Message = N'DEO consolidated this date. DEO can no longer change it. Super Admin can still change it.';
+        SET @Message = N'DEO consolidated this date and sent it to the auditor. DEO cannot change it unless a form is returned.';
 
     SET @Success = 1;
 END
@@ -171,6 +256,18 @@ VALUES
     (N'eod-preparation', N'AUDITOR'),
     (N'eod-preparation', N'ADMIN'),
     (N'eod-preparation', N'SUPERADMIN'),
+    (N'eod-uber', N'DEO'),
+    (N'eod-uber', N'AUDITOR'),
+    (N'eod-uber', N'ADMIN'),
+    (N'eod-uber', N'SUPERADMIN'),
+    (N'eod-skip', N'DEO'),
+    (N'eod-skip', N'AUDITOR'),
+    (N'eod-skip', N'ADMIN'),
+    (N'eod-skip', N'SUPERADMIN'),
+    (N'eod-doordash', N'DEO'),
+    (N'eod-doordash', N'AUDITOR'),
+    (N'eod-doordash', N'ADMIN'),
+    (N'eod-doordash', N'SUPERADMIN'),
     (N'reports-list', N'DEO'),
     (N'reports-list', N'AUDITOR'),
     (N'reports-list', N'ADMIN'),
@@ -190,7 +287,7 @@ VALUES
     (N'reports-cash', N'AUDITOR'),
     (N'reports-cash', N'ADMIN'),
     (N'reports-cash', N'SUPERADMIN'),
-    (N'eod-cash-management', N'DEO'),
+    (N'eod-cash-management', N'SSVR'),
     (N'eod-cash-management', N'AUDITOR'),
     (N'eod-cash-management', N'ADMIN'),
     (N'eod-cash-management', N'SUPERADMIN'),

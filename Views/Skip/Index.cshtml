@@ -1,0 +1,164 @@
+@model SkipPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Skip";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+    string Calc(decimal amount) => amount.ToString("0.00", culture);
+    string Percent(decimal amount) => amount.ToString("0.00", culture) + "%";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Skip</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">DEO enters this sheet for the dashboard date. Food and beverage taxes are gross earnings minus the food and beverage total. Net revenue is the gross revenue subtotal plus bag fees plus adjustments, minus the network access contribution. Boston POS difference is gross earnings minus SKIP sales from POS. Commission is the network access contribution divided by the gross revenue subtotal. Enter 0 when Skip had no sales that day.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This Skip form cannot be edited with your current role.")</div>
+    }
+    else if (Model.StoreId > 0 && !string.IsNullOrWhiteSpace(ViewBag.EditNote as string))
+    {
+        <div class="alert alert-warning mt-3 mb-0">@ViewBag.EditNote</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter Skip.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="skipForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel p-0">
+            <div class="sales-sheet uber-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col" rowspan="2">Date</th>
+                            <th class="grp-fee" colspan="3">SKIP Portal DAILY</th>
+                            <th class="grp-fees" colspan="13">SKIP Portal Weekly</th>
+                            <th class="grp-pos" colspan="4">Boston POS</th>
+                        </tr>
+                        <tr>
+                            <th>Gross earnings</th>
+                            <th>Food and beverage total</th>
+                            <th>Food and beverage taxes</th>
+                            <th>Gross revenue - Food and Beverage subtotal</th>
+                            <th>Bag fees</th>
+                            <th>Adjustments</th>
+                            <th>Network access contribution</th>
+                            <th>Net revenue</th>
+                            <th>Food and beverage sales tax</th>
+                            <th>Bag fees sales tax</th>
+                            <th>PST held and remitted</th>
+                            <th>Tax paid by Boston Pizza - PST</th>
+                            <th>GST</th>
+                            <th>Total settlement</th>
+                            <th>Total GST received in settlement</th>
+                            <th>Total PST received in settlement</th>
+                            <th>SKIP Sales from POS</th>
+                            <th>Difference Skip VS POS</th>
+                            <th>Skip Tip discount</th>
+                            <th>Skip percentage in commission</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="day-col">@Model.SaleDate.ToString("d-MMM", culture)</th>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="grossEarnings" inputmode="decimal" name="Entry.GrossEarnings" value="@Money(Model.Entry.GrossEarnings)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="foodBeverageTotal" inputmode="decimal" name="Entry.FoodBeverageTotal" value="@Money(Model.Entry.FoodBeverageTotal)" @readOnly /></td>
+                            <td class="calc-cell" id="foodTaxes">@Calc(Model.Entry.FoodBeverageTaxes)</td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="grossRevenueSubtotal" inputmode="decimal" name="Entry.GrossRevenueSubtotal" value="@Money(Model.Entry.GrossRevenueSubtotal)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="bagFees" inputmode="decimal" name="Entry.BagFees" value="@Money(Model.Entry.BagFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="adjustments" inputmode="decimal" name="Entry.Adjustments" value="@Money(Model.Entry.Adjustments)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="networkAccess" inputmode="decimal" name="Entry.NetworkAccess" value="@Money(Model.Entry.NetworkAccess)" @readOnly /></td>
+                            <td class="calc-cell" id="netRevenue">@Calc(Model.Entry.NetRevenue)</td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="foodBeverageSalesTax" inputmode="decimal" name="Entry.FoodBeverageSalesTax" value="@Money(Model.Entry.FoodBeverageSalesTax)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="bagFeesSalesTax" inputmode="decimal" name="Entry.BagFeesSalesTax" value="@Money(Model.Entry.BagFeesSalesTax)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="pstHeld" inputmode="decimal" name="Entry.PstHeld" value="@Money(Model.Entry.PstHeld)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="taxPaidByStore" inputmode="decimal" name="Entry.TaxPaidByStore" value="@Money(Model.Entry.TaxPaidByStore)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="gst" inputmode="decimal" name="Entry.Gst" value="@Money(Model.Entry.Gst)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="totalSettlement" inputmode="decimal" name="Entry.TotalSettlement" value="@Money(Model.Entry.TotalSettlement)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="totalGstReceived" inputmode="decimal" name="Entry.TotalGstReceived" value="@Money(Model.Entry.TotalGstReceived)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="totalPstReceived" inputmode="decimal" name="Entry.TotalPstReceived" value="@Money(Model.Entry.TotalPstReceived)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="posSales" inputmode="decimal" name="Entry.PosSales" value="@Money(Model.Entry.PosSales)" @readOnly /></td>
+                            <td class="calc-cell" id="posDifference">@Calc(Model.Entry.PosDifference)</td>
+                            <td><input class="form-control form-control-sm money-input skip-input" data-key="tipDiscount" inputmode="decimal" name="Entry.TipDiscount" value="@Money(Model.Entry.TipDiscount)" @readOnly /></td>
+                            <td class="calc-cell" id="commissionPercent">@Percent(Model.Entry.CommissionPercent)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save Skip</button>
+            </div>
+        }
+    </form>
+}
+
+@section Scripts {
+    <script>
+        function skipAmount(key) {
+            const input = document.querySelector('.skip-input[data-key="' + key + '"]');
+            if (!input || input.value.trim() === '') return 0;
+            const number = parseFloat(String(input.value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function skipText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcSkip() {
+            const taxes = skipAmount('grossEarnings') - skipAmount('foodBeverageTotal');
+            const net = skipAmount('grossRevenueSubtotal') + skipAmount('bagFees') + skipAmount('adjustments') - skipAmount('networkAccess');
+            const difference = skipAmount('grossEarnings') - skipAmount('posSales');
+            const subtotal = skipAmount('grossRevenueSubtotal');
+            const commission = subtotal === 0 ? 0 : (skipAmount('networkAccess') / subtotal) * 100;
+            const set = function (id, value) {
+                const cell = document.getElementById(id);
+                if (cell) cell.textContent = value;
+            };
+            set('foodTaxes', skipText(taxes));
+            set('netRevenue', skipText(net));
+            set('posDifference', skipText(difference));
+            set('commissionPercent', skipText(commission) + '%');
+        }
+        document.querySelectorAll('.skip-input').forEach(function (input) {
+            input.addEventListener('input', recalcSkip);
+        });
+        recalcSkip();
+    </script>
+}
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_RecentEntries" model="Model.Recent" />
+}
+
+@await Component.InvokeAsync("AuditorDecision", new { storeId = Model.StoreId, entryDate = Model.SaleDate, formKey = EntryForms.Skip })

@@ -1,0 +1,53 @@
+@model AuditorFormPanel
+
+<div class="panel">
+    <div class="panel-head justify-content-center">
+        <h3>@Model.Title</h3>
+    </div>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="text-muted mb-0">No consolidated dates in this range.</p>
+    }
+    else
+    {
+        <div class="audit-scroll">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Business date</th>
+                        <th>Store</th>
+                        <th>Status</th>
+                        <th>Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var item in Model.Rows)
+                {
+                    <tr>
+                        <td>@item.EntryDate.ToString("dd-MMM-yyyy")</td>
+                        <td>@item.StoreName</td>
+                        <td>
+                            @if (item.Form is EntryFormRef form)
+                            {
+                                <form method="post" asp-controller="Dashboard" asp-action="SetEntryDate">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="entryDate" value="@item.EntryDate.ToString("yyyy-MM-dd")" />
+                                    <input type="hidden" name="storeId" value="@item.StoreId" />
+                                    <input type="hidden" name="openReview" value="true" />
+                                    <input type="hidden" name="returnUrl" value="@Url.Action(form.Action, form.Controller)" />
+                                    <button type="submit" class="audit-link">@FormReviewStatuses.Display(item.Status)</button>
+                                </form>
+                            }
+                            else
+                            {
+                                @FormReviewStatuses.Display(item.Status)
+                            }
+                        </td>
+                        <td class="review-remarks">@(string.IsNullOrWhiteSpace(item.Remarks) ? "—" : item.Remarks)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

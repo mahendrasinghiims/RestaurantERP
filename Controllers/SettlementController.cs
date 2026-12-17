@@ -69,7 +69,7 @@ public class SettlementController : Controller
             return Forbid();
         }
 
-        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate);
+        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate, EntryForms.Settlement);
         if (!access.CanEdit)
         {
             TempData["Error"] = access.Note;
@@ -122,7 +122,7 @@ public class SettlementController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
-        var access = await _gate.TransactionAsync(User, storeId, saleDate);
+        var access = await _gate.TransactionAsync(User, storeId, saleDate, EntryForms.Settlement);
         ViewBag.EditNote = access.Note;
         return new SettlementPage
         {

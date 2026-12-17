@@ -1,0 +1,62 @@
+@model DashboardReview
+@if (Model.Alerts.Count == 0)
+{
+    return;
+}
+
+<div class="panel border-warning">
+    <div class="panel-head">
+        <h3>Forms returned by the auditor</h3>
+        <span class="status-badge status-returned">@Model.Alerts.Count</span>
+    </div>
+    <p class="text-muted">The auditor returned this form to the initiator. Correct that form, then resubmit it. Other forms on the same date are not included.</p>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Business date</th>
+                    <th>Store</th>
+                    <th>Form</th>
+                    <th>Initiator</th>
+                    <th>Issue / remarks</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Alerts)
+            {
+                <tr>
+                    <td>@item.EntryDate.ToString("dd MMM yyyy")</td>
+                    <td>@item.StoreName</td>
+                    <td>@item.FormName</td>
+                    <td>@FormReviewParty.Name(item.OwnerRole)</td>
+                    <td class="review-remarks">@(string.IsNullOrWhiteSpace(item.Remarks) ? "—" : item.Remarks)</td>
+                    <td><span class="status-badge @FormReviewStatuses.BadgeClass(item.Status)">@FormReviewStatuses.Display(item.Status)</span></td>
+                    <td style="min-width: 16rem;">
+                        @if (item.Form is EntryFormRef form)
+                        {
+                            <form method="post" asp-controller="Dashboard" asp-action="SetEntryDate" class="mb-2">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="entryDate" value="@item.EntryDate.ToString("yyyy-MM-dd")" />
+                                <input type="hidden" name="storeId" value="@item.StoreId" />
+                                <input type="hidden" name="openReview" value="true" />
+                                <input type="hidden" name="returnUrl" value="@Url.Action(form.Action, form.Controller)" />
+                                <button type="submit" class="btn btn-sm btn-outline-dark">Open this form</button>
+                            </form>
+                        }
+                        <form method="post" asp-controller="FormReview" asp-action="Resubmit">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="storeId" value="@item.StoreId" />
+                            <input type="hidden" name="entryDate" value="@item.EntryDate.ToString("yyyy-MM-dd")" />
+                            <input type="hidden" name="formKey" value="@item.FormKey" />
+                            <textarea name="remarks" class="form-control form-control-sm mb-2" rows="2" maxlength="1000" required placeholder="What was corrected in this form?"></textarea>
+                            <button type="submit" class="btn btn-sm btn-gold">Resubmit this form</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

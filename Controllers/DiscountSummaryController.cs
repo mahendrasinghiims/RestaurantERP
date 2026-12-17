@@ -66,7 +66,7 @@ public class DiscountSummaryController : Controller
             return Forbid();
         }
 
-        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate);
+        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate, EntryForms.DiscountSummary);
         if (!access.CanEdit)
         {
             TempData["Error"] = access.Note;
@@ -119,7 +119,7 @@ public class DiscountSummaryController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
-        var access = await _gate.TransactionAsync(User, storeId, saleDate);
+        var access = await _gate.TransactionAsync(User, storeId, saleDate, EntryForms.DiscountSummary);
         ViewBag.EditNote = access.Note;
         return new DiscountSummaryPage
         {

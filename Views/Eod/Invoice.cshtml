@@ -35,6 +35,10 @@
     {
         <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This invoice form cannot be edited with your current role.")</div>
     }
+    else if (Model.StoreId > 0 && !string.IsNullOrWhiteSpace(ViewBag.EditNote as string))
+    {
+        <div class="alert alert-warning mt-3 mb-0">@ViewBag.EditNote</div>
+    }
 </div>
 
 @if (Model.StoreId <= 0)
@@ -318,3 +322,5 @@ else
         recalcInvoice();
     </script>
 }
+
+@await Component.InvokeAsync("AuditorDecision", new { storeId = Model.StoreId, entryDate = Model.ReceiptDate, formKey = EntryForms.Invoice })

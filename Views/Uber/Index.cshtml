@@ -1,0 +1,204 @@
+@model UberPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Uber";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+    string Calc(decimal amount) => amount.ToString("0.00", culture);
+    string Percent(decimal amount) => amount.ToString("0.00", culture) + "%";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Uber</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">DEO enters this sheet for the dashboard date. Net sales is gross sales minus marketing minus the Uber fee, plus amendments. Total payouts uses the payout columns the same way. The weekly tax invoice payable is net plus GST plus PST. Boston POS difference is gross sales minus POS sales. Commission is the Uber fee divided by sales. Enter 0 when Uber had no sales that day.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This Uber form cannot be edited with your current role.")</div>
+    }
+    else if (Model.StoreId > 0 && !string.IsNullOrWhiteSpace(ViewBag.EditNote as string))
+    {
+        <div class="alert alert-warning mt-3 mb-0">@ViewBag.EditNote</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter Uber.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="uberForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel p-0">
+            <div class="sales-sheet uber-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col" rowspan="2">Date</th>
+                            <th class="grp-net" colspan="4">Net Sales</th>
+                            <th class="grp-market">Marketing</th>
+                            <th class="grp-fee" colspan="5">Uber Fee</th>
+                            <th class="grp-amend">Amendments</th>
+                            <th class="grp-market">Net Sales</th>
+                            <th class="grp-payout" colspan="4">Payouts</th>
+                            <th class="grp-market-blue">Marketing</th>
+                            <th class="grp-fees" colspan="5">Uber FEES</th>
+                            <th class="grp-amended" colspan="2">Amended payout</th>
+                            <th class="grp-gst">GST</th>
+                            <th class="grp-invoice" colspan="4">Weekly tax invoice</th>
+                            <th class="grp-pos" colspan="4">Boston POS</th>
+                        </tr>
+                        <tr>
+                            <th>Net Sales</th>
+                            <th>Gross Sales</th>
+                            <th>Sales</th>
+                            <th>Tax on Sales</th>
+                            <th>Marketing</th>
+                            <th>Uber Fees</th>
+                            <th>Delivery powered by uber</th>
+                            <th>Tax on delivery</th>
+                            <th>Pick Up</th>
+                            <th>Tax on Pick Up</th>
+                            <th>Amendments</th>
+                            <th>Net Sales</th>
+                            <th>Total Payouts</th>
+                            <th>Gross sales</th>
+                            <th>Sales</th>
+                            <th>Tax on Sales</th>
+                            <th>Marketing</th>
+                            <th>Uber FEES</th>
+                            <th>Delivery</th>
+                            <th>Tax on delivery</th>
+                            <th>Pick Up</th>
+                            <th>Tax on pick up</th>
+                            <th>Amendments</th>
+                            <th>Total Payout</th>
+                            <th>Total GST received in settlement</th>
+                            <th>Total Net Amount</th>
+                            <th>GST</th>
+                            <th>PST</th>
+                            <th>Total Amount payable</th>
+                            <th>UBER Sales from POS</th>
+                            <th>Difference UBER vs POS</th>
+                            <th>UBER Tip discount</th>
+                            <th>UBER percentage in commission</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="day-col">@Model.SaleDate.ToString("d-MMM", culture)</th>
+                            <td class="calc-cell" id="netSales">@Calc(Model.Entry.NetSales)</td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="grossSales" inputmode="decimal" name="Entry.GrossSales" value="@Money(Model.Entry.GrossSales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="sales" inputmode="decimal" name="Entry.Sales" value="@Money(Model.Entry.Sales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="taxOnSales" inputmode="decimal" name="Entry.TaxOnSales" value="@Money(Model.Entry.TaxOnSales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="marketing" inputmode="decimal" name="Entry.Marketing" value="@Money(Model.Entry.Marketing)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="uberFee" inputmode="decimal" name="Entry.UberFee" value="@Money(Model.Entry.UberFee)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="deliveryByUber" inputmode="decimal" name="Entry.DeliveryByUber" value="@Money(Model.Entry.DeliveryByUber)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="taxOnDelivery" inputmode="decimal" name="Entry.TaxOnDelivery" value="@Money(Model.Entry.TaxOnDelivery)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="pickUp" inputmode="decimal" name="Entry.PickUp" value="@Money(Model.Entry.PickUp)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="taxOnPickUp" inputmode="decimal" name="Entry.TaxOnPickUp" value="@Money(Model.Entry.TaxOnPickUp)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="amendments" inputmode="decimal" name="Entry.Amendments" value="@Money(Model.Entry.Amendments)" @readOnly /></td>
+                            <td class="calc-cell" id="netSalesCheck">@Calc(Model.Entry.NetSales)</td>
+                            <td class="calc-cell" id="totalPayouts">@Calc(Model.Entry.TotalPayouts)</td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutGrossSales" inputmode="decimal" name="Entry.PayoutGrossSales" value="@Money(Model.Entry.PayoutGrossSales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutSales" inputmode="decimal" name="Entry.PayoutSales" value="@Money(Model.Entry.PayoutSales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutTaxOnSales" inputmode="decimal" name="Entry.PayoutTaxOnSales" value="@Money(Model.Entry.PayoutTaxOnSales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutMarketing" inputmode="decimal" name="Entry.PayoutMarketing" value="@Money(Model.Entry.PayoutMarketing)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutUberFees" inputmode="decimal" name="Entry.PayoutUberFees" value="@Money(Model.Entry.PayoutUberFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutDelivery" inputmode="decimal" name="Entry.PayoutDelivery" value="@Money(Model.Entry.PayoutDelivery)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutTaxOnDelivery" inputmode="decimal" name="Entry.PayoutTaxOnDelivery" value="@Money(Model.Entry.PayoutTaxOnDelivery)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutPickUp" inputmode="decimal" name="Entry.PayoutPickUp" value="@Money(Model.Entry.PayoutPickUp)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutTaxOnPickUp" inputmode="decimal" name="Entry.PayoutTaxOnPickUp" value="@Money(Model.Entry.PayoutTaxOnPickUp)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="payoutAmendments" inputmode="decimal" name="Entry.PayoutAmendments" value="@Money(Model.Entry.PayoutAmendments)" @readOnly /></td>
+                            <td class="calc-cell" id="amendedPayout">@Calc(Model.Entry.AmendedPayout)</td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="totalGstReceived" inputmode="decimal" name="Entry.TotalGstReceived" value="@Money(Model.Entry.TotalGstReceived)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="invoiceNetAmount" inputmode="decimal" name="Entry.InvoiceNetAmount" value="@Money(Model.Entry.InvoiceNetAmount)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="invoiceGst" inputmode="decimal" name="Entry.InvoiceGst" value="@Money(Model.Entry.InvoiceGst)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="invoicePst" inputmode="decimal" name="Entry.InvoicePst" value="@Money(Model.Entry.InvoicePst)" @readOnly /></td>
+                            <td class="calc-cell" id="totalPayable">@Calc(Model.Entry.TotalAmountPayable)</td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="posSales" inputmode="decimal" name="Entry.PosSales" value="@Money(Model.Entry.PosSales)" @readOnly /></td>
+                            <td class="calc-cell" id="posDifference">@Calc(Model.Entry.PosDifference)</td>
+                            <td><input class="form-control form-control-sm money-input uber-input" data-key="tipDiscount" inputmode="decimal" name="Entry.TipDiscount" value="@Money(Model.Entry.TipDiscount)" @readOnly /></td>
+                            <td class="calc-cell" id="commissionPercent">@Percent(Model.Entry.CommissionPercent)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save Uber</button>
+            </div>
+        }
+    </form>
+}
+
+@section Scripts {
+    <script>
+        function uberAmount(key) {
+            const input = document.querySelector('.uber-input[data-key="' + key + '"]');
+            if (!input || input.value.trim() === '') return 0;
+            const number = parseFloat(String(input.value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function uberText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcUber() {
+            const net = uberAmount('grossSales') - uberAmount('marketing') - uberAmount('uberFee') + uberAmount('amendments');
+            const payouts = uberAmount('payoutGrossSales') - uberAmount('payoutMarketing') - uberAmount('payoutUberFees');
+            const amended = payouts + uberAmount('payoutAmendments');
+            const payable = uberAmount('invoiceNetAmount') + uberAmount('invoiceGst') + uberAmount('invoicePst');
+            const difference = uberAmount('grossSales') - uberAmount('posSales');
+            const sales = uberAmount('sales');
+            const commission = sales === 0 ? 0 : (uberAmount('uberFee') / sales) * 100;
+            const set = function (id, value) {
+                const cell = document.getElementById(id);
+                if (cell) cell.textContent = value;
+            };
+            set('netSales', uberText(net));
+            set('netSalesCheck', uberText(net));
+            set('totalPayouts', uberText(payouts));
+            set('amendedPayout', uberText(amended));
+            set('totalPayable', uberText(payable));
+            set('posDifference', uberText(difference));
+            set('commissionPercent', uberText(commission) + '%');
+        }
+        document.querySelectorAll('.uber-input').forEach(function (input) {
+            input.addEventListener('input', recalcUber);
+        });
+        recalcUber();
+    </script>
+}
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_RecentEntries" model="Model.Recent" />
+}
+
+@await Component.InvokeAsync("AuditorDecision", new { storeId = Model.StoreId, entryDate = Model.SaleDate, formKey = EntryForms.Uber })

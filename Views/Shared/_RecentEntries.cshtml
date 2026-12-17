@@ -1,0 +1,59 @@
+@model RecentEntryList
+@{
+    var returnUrl = Url.Action(ViewContext.RouteData.Values["action"]?.ToString(), ViewContext.RouteData.Values["controller"]?.ToString());
+}
+
+<div class="panel p-0 mt-3">
+    <div class="panel-head px-3 pt-3">
+        <h3>Last 30 days</h3>
+    </div>
+    <p class="text-muted px-3">Choose a date to load that day into the entry grid. The selected day stays in the grid above.</p>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="text-muted px-3 pb-3 mb-0">No saved rows in the last 30 days.</p>
+    }
+    else
+    {
+        <div class="sales-sheet recent-sheet">
+            <table class="table table-bordered table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="day-col">Date</th>
+                        @foreach (var header in Model.Headers)
+                        {
+                            <th>@header</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr class="@(row.Selected ? "selected" : null)">
+                        <td class="day-col">
+                            @if (row.Selected)
+                            {
+                                @row.SaleDate.ToString("dd MMM yyyy")
+                            }
+                            else
+                            {
+                                <form method="post" asp-controller="Dashboard" asp-action="SetEntryDate">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="entryDate" value="@row.SaleDate.ToString("yyyy-MM-dd")" />
+                                    <input type="hidden" name="storeId" value="@Model.StoreId" />
+                                    <input type="hidden" name="fromHistory" value="true" />
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" class="recent-date">@row.SaleDate.ToString("dd MMM yyyy")</button>
+                                </form>
+                            }
+                        </td>
+                        @foreach (var value in row.Values)
+                        {
+                            <td>@(string.IsNullOrEmpty(value) ? "—" : value)</td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

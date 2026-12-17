@@ -55,7 +55,7 @@ public class CashManagementController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = RoleCodes.DeoTasks)]
+    [Authorize(Roles = RoleCodes.SsvrTasks)]
     public async Task<IActionResult> Save(CashManagementSaveInput input)
     {
         if (_entryDate.Date is not DateTime saleDate)
@@ -69,7 +69,7 @@ public class CashManagementController : Controller
             return Forbid();
         }
 
-        var access = await _gate.TransactionAsync(User, input.StoreId, saleDate);
+        var access = await _gate.SsvrTask(User, input.StoreId, saleDate, formKey: EntryForms.CashManagement);
         if (!access.CanEdit)
         {
             TempData["Error"] = access.Note;
@@ -114,8 +114,9 @@ public class CashManagementController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
-        var access = await _gate.TransactionAsync(User, storeId, saleDate);
+        var access = await _gate.SsvrTask(User, storeId, saleDate, formKey: EntryForms.CashManagement);
         ViewBag.EditNote = access.Note;
+        var recent = await _cash.ListRecentAsync(storeId, RecentEntryList.From(saleDate), RecentEntryList.To(saleDate));
         return new CashManagementPage
         {
             StoreId = storeId,
@@ -124,7 +125,8 @@ public class CashManagementController : Controller
             CanEdit = access.CanEdit,
             SaleDate = saleDate,
             Entry = entry,
-            Attachments = await _eod.GetCashManagementAttachmentsAsync(storeId, saleDate)
+            Attachments = await _eod.GetCashManagementAttachmentsAsync(storeId, saleDate),
+            Recent = RecentEntryLists.CashManagement(storeId, saleDate, recent)
         };
     }
 

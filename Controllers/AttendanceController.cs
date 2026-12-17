@@ -61,7 +61,7 @@ public class AttendanceController : Controller
             return Forbid();
         }
 
-        var access = await _gate.SsvrTask(User, input.StoreId, workDate);
+        var access = await _gate.SsvrTask(User, input.StoreId, workDate, formKey: EntryForms.AttendanceKey(input.HouseType));
         if (!access.CanEdit)
         {
             TempData["Error"] = access.Note;
@@ -141,7 +141,7 @@ public class AttendanceController : Controller
 
         var store = await _stores.GetByIdAsync(storeId);
         await PopulateStoresAsync(storeId);
-        var access = await _gate.SsvrTask(User, storeId, workDate);
+        var access = await _gate.SsvrTask(User, storeId, workDate, formKey: EntryForms.AttendanceKey(houseType));
         ViewBag.EditNote = access.Note;
         var page = new AttendanceSheetPage
         {

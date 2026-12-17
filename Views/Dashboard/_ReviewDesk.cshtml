@@ -1,0 +1,84 @@
+@model DashboardReview
+@if (!Model.ShowDesk)
+{
+    return;
+}
+
+@{
+    var userStoreId = User.GetStoreId();
+    var groups = Model.DeskForms
+        .GroupBy(item => item.OwnerRole)
+        .OrderBy(group => group.Key == RoleCodes.Ssvr ? 0 : 1);
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Auditor review</h3>
+    </div>
+    <p class="text-muted">Open a form to review it. Approve and Return are on that form. EOD preparation is not part of this review.</p>
+    @if (Model.DeskForms.Count == 0)
+    {
+        <p class="text-muted mb-0">No forms have been consolidated for this date yet. They appear here after DEO or SSVR consolidates the date.</p>
+    }
+    else
+    {
+        foreach (var group in groups)
+        {
+            var forms = group.ToList();
+            var initiator = FormReviewParty.Name(forms[0].OwnerRole);
+            <div class="border rounded p-3 mb-3">
+                <h4 class="mb-2">@initiator forms</h4>
+                <p class="mb-3">Business date <strong>@forms[0].EntryDate.ToString("dd MMM yyyy")</strong>. Initiator: <strong>@initiator</strong>.</p>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Form</th>
+                                <th>Latest remarks</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var item in forms)
+                        {
+                            var canResubmit = item.Status == FormReviewStatuses.Returned
+                                && (User.IsInAnyRole(RoleCodes.Admin, RoleCodes.SuperAdmin)
+                                    || (User.IsInRole(item.OwnerRole) && userStoreId == item.StoreId));
+                            <tr>
+                                <td>@item.FormName</td>
+                                <td class="review-remarks">@(string.IsNullOrWhiteSpace(item.Remarks) ? "—" : item.Remarks)</td>
+                                <td><span class="status-badge @FormReviewStatuses.BadgeClass(item.Status)">@FormReviewStatuses.Display(item.Status)</span></td>
+                                <td style="min-width: 16rem;">
+                                    @if (item.Form is EntryFormRef form)
+                                    {
+                                        <form method="post" asp-controller="Dashboard" asp-action="SetEntryDate" class="mb-2">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="entryDate" value="@item.EntryDate.ToString("yyyy-MM-dd")" />
+                                            <input type="hidden" name="storeId" value="@item.StoreId" />
+                                            <input type="hidden" name="openReview" value="true" />
+                                            <input type="hidden" name="returnUrl" value="@Url.Action(form.Action, form.Controller)" />
+                                            <button type="submit" class="btn btn-sm btn-outline-dark">View form</button>
+                                        </form>
+                                    }
+                                    @if (canResubmit)
+                                    {
+                                        <form method="post" asp-controller="FormReview" asp-action="Resubmit">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="storeId" value="@item.StoreId" />
+                                            <input type="hidden" name="entryDate" value="@item.EntryDate.ToString("yyyy-MM-dd")" />
+                                            <input type="hidden" name="formKey" value="@item.FormKey" />
+                                            <textarea name="remarks" class="form-control form-control-sm mb-2" rows="2" maxlength="1000" required placeholder="What was corrected in this form?"></textarea>
+                                            <button type="submit" class="btn btn-sm btn-gold">Resubmit this form</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</div>

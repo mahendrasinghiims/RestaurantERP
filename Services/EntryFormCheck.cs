@@ -14,6 +14,9 @@ public class EntryFormCheck
     private readonly DiscountSummaryRepository _discounts;
     private readonly SettlementRepository _settlements;
     private readonly InvoiceRepository _invoices;
+    private readonly UberRepository _uber;
+    private readonly SkipRepository _skip;
+    private readonly DoorDashRepository _doorDash;
 
     public EntryFormCheck(
         AttendanceRepository attendance,
@@ -23,7 +26,10 @@ public class EntryFormCheck
         CashManagementRepository cashManagement,
         DiscountSummaryRepository discounts,
         SettlementRepository settlements,
-        InvoiceRepository invoices)
+        InvoiceRepository invoices,
+        UberRepository uber,
+        SkipRepository skip,
+        DoorDashRepository doorDash)
     {
         _attendance = attendance;
         _eod = eod;
@@ -33,6 +39,9 @@ public class EntryFormCheck
         _discounts = discounts;
         _settlements = settlements;
         _invoices = invoices;
+        _uber = uber;
+        _skip = skip;
+        _doorDash = doorDash;
     }
 
     public async Task<IReadOnlyList<EntryFormStatus>> ForRoleAsync(int storeId, DateTime entryDate, string roleCode)
@@ -56,11 +65,14 @@ public class EntryFormCheck
         var foh = await AttendanceReadyAsync(storeId, entryDate, AttendanceTypes.Foh);
         var hoh = await AttendanceReadyAsync(storeId, entryDate, AttendanceTypes.Hoh);
         var preparation = eodFound && EodPreparationRules.Validate(eod, requireMandatoryReports: true).Count == 0;
+        var management = await _cashManagement.GetDayAsync(storeId, entryDate);
+        var managementSaved = await _cashManagement.HasDayAsync(storeId, entryDate);
         return
         [
-            Status("FOH attendance", foh),
-            Status("HOH attendance", hoh),
-            Status("EOD preparation", preparation)
+            Status(EntryForms.Foh, foh),
+            Status(EntryForms.Hoh, hoh),
+            Status(EntryForms.Preparation, preparation),
+            Status(EntryForms.Management, managementSaved && MoneyOk(management.CashSales, management.TipsPool4, management.TipsPool2Kitchen, management.TipsPool25Host, management.SkipTipDiscount, management.UberTipDiscount, management.StoreSupplies, management.RefundBillIssues, management.SalaryToEmployee, management.CashPaymentToMgt, management.TipsPaidToEmployee, management.OtherCashExpenses, management.CashAddedByMgt, management.Uss))
         ];
     }
 
@@ -68,8 +80,9 @@ public class EntryFormCheck
     {
         var sales = await _sales.GetDayAsync(storeId, entryDate);
         var cash = await _cash.GetDayAsync(storeId, entryDate);
-        var management = await _cashManagement.GetDayAsync(storeId, entryDate);
-        var managementSaved = await _cashManagement.HasDayAsync(storeId, entryDate);
+        var uber = await _uber.GetDayAsync(storeId, entryDate);
+        var skip = await _skip.GetDayAsync(storeId, entryDate);
+        var doorDash = await _doorDash.GetDayAsync(storeId, entryDate);
         var discount = await _discounts.GetDayAsync(storeId, entryDate);
         var settlement = await _settlements.GetDayAsync(storeId, entryDate);
         var invoice = await InvoiceStateAsync(storeId, entryDate);
@@ -77,11 +90,13 @@ public class EntryFormCheck
         return
         [
             invoice,
-            Status("Daily sales", sales is { HasAmount: true } && MoneyOk(sales.Foc, sales.Dra, sales.Be, sales.Wii, sales.Liqu, sales.Reta, sales.NonFee, sales.AprvProm, sales.Delive, sales.Unassign, sales.G, sales.L, sales.P)),
-            Status("Cash reconciliation", cash is { HasAmount: true } && CashReconFields.All.All(field => FieldRules.IsMoney(field.Get(cash)))),
-            Status("Cash management", managementSaved && MoneyOk(management.CashSales, management.TipsPool4, management.TipsPool2Kitchen, management.TipsPool25Host, management.SkipTipDiscount, management.UberTipDiscount, management.StoreSupplies, management.RefundBillIssues, management.SalaryToEmployee, management.CashPaymentToMgt, management.TipsPaidToEmployee, management.OtherCashExpenses, management.CashAddedByMgt, management.Uss)),
-            Status("Discount summary", discount is not null && (discount.Remarks?.Length ?? 0) <= 500 && MoneyOk(discount.Staff25, discount.Staff50, discount.Staff100, discount.Vip10, discount.ServicePei, discount.ManagerMeal, discount.HouseCoupon, discount.RegionalCoupon, discount.FohWasteFood, discount.OpenDiscount, discount.RpiPizzaOnMe, discount.Comp100, discount.Liquor, discount.WasteLiquor100, discount.HohWasteFood)),
-            Status("Settlement", settlement is not null && (settlement.Remarks?.Length ?? 0) <= 500 && MoneyOk(settlement.PosVisa, settlement.PosMastercard, settlement.PosAmex, settlement.PosDiscover, settlement.PosGcSold, settlement.PosDebit, settlement.PosMml, settlement.PosGcDiscAdj, settlement.TdVisa, settlement.TdMastercard, settlement.TdDiscover, settlement.TdGcCredit, settlement.TdGcSold, settlement.TdDebit, settlement.TdMml))
+            Status(EntryForms.Sales, sales is { HasAmount: true } && MoneyOk(sales.Foc, sales.Dra, sales.Be, sales.Wii, sales.Liqu, sales.Reta, sales.NonFee, sales.AprvProm, sales.Delive, sales.Unassign, sales.G, sales.L, sales.P)),
+            Status(EntryForms.Cash, cash is { HasAmount: true } && CashReconFields.All.All(field => FieldRules.IsMoney(field.Get(cash)))),
+            Status(EntryForms.UberForm, uber is { HasAmount: true, AmountsOk: true }),
+            Status(EntryForms.SkipForm, skip is { HasAmount: true, AmountsOk: true }),
+            Status(EntryForms.DoorDashForm, doorDash is { HasAmount: true, AmountsOk: true }),
+            Status(EntryForms.Discount, discount is not null && (discount.Remarks?.Length ?? 0) <= 500 && MoneyOk(discount.Staff25, discount.Staff50, discount.Staff100, discount.Vip10, discount.ServicePei, discount.ManagerMeal, discount.HouseCoupon, discount.RegionalCoupon, discount.FohWasteFood, discount.OpenDiscount, discount.RpiPizzaOnMe, discount.Comp100, discount.Liquor, discount.WasteLiquor100, discount.HohWasteFood)),
+            Status(EntryForms.SettlementForm, settlement is not null && (settlement.Remarks?.Length ?? 0) <= 500 && MoneyOk(settlement.PosVisa, settlement.PosMastercard, settlement.PosAmex, settlement.PosDiscover, settlement.PosGcSold, settlement.PosDebit, settlement.PosMml, settlement.PosGcDiscAdj, settlement.TdVisa, settlement.TdMastercard, settlement.TdDiscover, settlement.TdGcCredit, settlement.TdGcSold, settlement.TdDebit, settlement.TdMml))
         ];
     }
 
@@ -100,10 +115,11 @@ public class EntryFormCheck
             && entries.All(entry => FieldRules.IsHours(entry.PayrollHours) && FieldRules.IsHours(entry.MealHours));
     }
 
-    private static EntryFormStatus Status(string name, bool submitted)
+    private static EntryFormStatus Status(EntryFormRef form, bool submitted)
         => new()
         {
-            Name = name,
+            FormKey = form.Key,
+            Name = form.Name,
             IsSubmitted = submitted,
             State = submitted ? "Submitted" : "Pending"
         };
@@ -116,10 +132,16 @@ public class EntryFormCheck
             .ToList();
         if (invoices.Count == 0 && files.Count == 0)
         {
-            return new EntryFormStatus { Name = "Invoice", IsSubmitted = true, State = "Not required" };
+            return new EntryFormStatus
+            {
+                FormKey = EntryForms.Invoice,
+                Name = EntryForms.InvoiceForm.Name,
+                IsSubmitted = true,
+                State = "Not required"
+            };
         }
 
-        return Status("Invoice", await InvoicesValidAsync(invoices, files));
+        return Status(EntryForms.InvoiceForm, await InvoicesValidAsync(invoices, files));
     }
 
     private async Task<bool> InvoicesValidAsync(IReadOnlyList<EodInvoiceListItem> invoices, IReadOnlyList<EodFileItem> files)

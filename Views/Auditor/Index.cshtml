@@ -1,0 +1,37 @@
+@model AuditorBoard
+@{
+    ViewData["Title"] = "Auditor review";
+}
+
+<div class="panel">
+    <form method="get" asp-action="Index" class="audit-filter">
+        <div>
+            <label class="form-label" for="dateFrom">Date from</label>
+            <input id="dateFrom" name="dateFrom" type="date" class="form-control" value="@Model.DateFrom?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div>
+            <label class="form-label" for="dateTo">Date to</label>
+            <input id="dateTo" name="dateTo" type="date" class="form-control" value="@Model.DateTo?.ToString("yyyy-MM-dd")" />
+        </div>
+        <button type="submit" class="btn btn-gold">Apply</button>
+        <a asp-action="Index" class="btn btn-outline-dark">Reset</a>
+    </form>
+    <p class="text-muted mb-0 mt-3">Open a form to review it. Approve and Return are on that form. After the decision, you come back to this list.</p>
+</div>
+
+<div class="audit-board">
+    <section>
+        <h2 class="audit-side">DEO</h2>
+        @foreach (var panel in Model.DeoForms)
+        {
+            @await Html.PartialAsync("_FormPanel", panel)
+        }
+    </section>
+    <section>
+        <h2 class="audit-side">SSVR</h2>
+        @foreach (var panel in Model.SsvrForms)
+        {
+            @await Html.PartialAsync("_FormPanel", panel)
+        }
+    </section>
+</div>

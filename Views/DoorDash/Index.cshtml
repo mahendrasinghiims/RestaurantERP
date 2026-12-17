@@ -1,0 +1,204 @@
+@model DoorDashPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "DoorDash";
+    var culture = CultureInfo.InvariantCulture;
+    var readOnly = Model.CanEdit ? null : "readonly";
+    string Money(decimal? amount) => amount.HasValue ? amount.Value.ToString("0.00", culture) : string.Empty;
+    string Calc(decimal amount) => amount.ToString("0.00", culture);
+    string Percent(decimal amount) => amount.ToString("0.00", culture) + "%";
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>DoorDash</h3>
+        <span class="status-badge status-draft">@Model.SaleDate.ToString("dddd, dd MMM yyyy")</span>
+    </div>
+    <form method="get" asp-action="Index" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label" for="storeId">Store</label>
+            @if (Model.StoreLocked)
+            {
+                <input class="form-control" value="@(Model.StoreName ?? "No store")" readonly />
+            }
+            else if (ViewBag.Stores is not null)
+            {
+                <select id="storeId" name="storeId" class="form-select" asp-items="ViewBag.Stores" onchange="this.form.submit()"></select>
+            }
+        </div>
+        <div class="col-md-8">
+            <p class="text-muted mb-0">DEO enters this sheet for the dashboard date. Commission and fees, marketing spend, and amendments are the totals of their detail columns. Net total is sales minus commission and fees minus marketing spend, plus amendments. Payout net total is subtotal plus tax, minus customer fees and tax on customer fees. Boston POS difference is sales minus DoorDash sales from POS. Commission is commission and fees divided by sales. Enter 0 when DoorDash had no sales that day.</p>
+        </div>
+    </form>
+    @if (Model.StoreId > 0 && !Model.CanEdit)
+    {
+        <div class="alert alert-info mt-3 mb-0">@(ViewBag.EditNote as string ?? "This DoorDash form cannot be edited with your current role.")</div>
+    }
+    else if (Model.StoreId > 0 && !string.IsNullOrWhiteSpace(ViewBag.EditNote as string))
+    {
+        <div class="alert alert-warning mt-3 mb-0">@ViewBag.EditNote</div>
+    }
+</div>
+
+@if (Model.StoreId <= 0)
+{
+    <div class="panel">
+        <p class="text-muted mb-0">Select a store to enter DoorDash.</p>
+    </div>
+}
+else
+{
+    <form asp-action="Save" method="post" id="doorDashForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+
+        <div class="panel p-0">
+            <div class="sales-sheet uber-sheet">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="day-col" rowspan="2">Date</th>
+                            <th class="grp-fee" colspan="5">DoorDash</th>
+                            <th class="grp-fees" colspan="6">Payouts - Net Total</th>
+                            <th class="grp-payout" colspan="5">Commission and fees</th>
+                            <th class="grp-market" colspan="4">Marketing spend</th>
+                            <th class="grp-amend" colspan="3">Amendments</th>
+                            <th class="grp-gst">GST</th>
+                            <th class="grp-invoice" colspan="5">Monthly tax report</th>
+                            <th class="grp-pos" colspan="4">Boston POS</th>
+                        </tr>
+                        <tr>
+                            <th>Net total</th>
+                            <th>Sales</th>
+                            <th>Commission and fees</th>
+                            <th>Marketing spend</th>
+                            <th>Amendments</th>
+                            <th>Net total</th>
+                            <th>Sales</th>
+                            <th>Subtotal</th>
+                            <th>Tax</th>
+                            <th>Customer fees</th>
+                            <th>Tax - Customer fees</th>
+                            <th>Commission and fees</th>
+                            <th>Commission</th>
+                            <th>Tax commission</th>
+                            <th>Merchant fees</th>
+                            <th>Tax merchant fees</th>
+                            <th>Marketing spend</th>
+                            <th>Marketing fees</th>
+                            <th>Customer discount</th>
+                            <th>Marketing credit</th>
+                            <th>Amendments</th>
+                            <th>Error charges</th>
+                            <th>Adjustments</th>
+                            <th>Total GST received in settlement</th>
+                            <th>Ad fees</th>
+                            <th>Commission</th>
+                            <th>Marketing fees</th>
+                            <th>GST paid to DoorDash</th>
+                            <th>PST paid to DoorDash</th>
+                            <th>DoorDash Sales from POS</th>
+                            <th>Difference DoorDash vs POS</th>
+                            <th>DoorDash Tip discount</th>
+                            <th>DoorDash percentage in commission</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="day-col">@Model.SaleDate.ToString("d-MMM", culture)</th>
+                            <td class="calc-cell" id="netTotal">@Calc(Model.Entry.NetTotal)</td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="sales" inputmode="decimal" name="Entry.Sales" value="@Money(Model.Entry.Sales)" @readOnly /></td>
+                            <td class="calc-cell" id="commissionAndFees">@Calc(Model.Entry.CommissionAndFees)</td>
+                            <td class="calc-cell" id="marketingSpend">@Calc(Model.Entry.MarketingSpend)</td>
+                            <td class="calc-cell" id="amendmentsTotal">@Calc(Model.Entry.AmendmentsTotal)</td>
+                            <td class="calc-cell" id="payoutNet">@Calc(Model.Entry.PayoutNetTotal)</td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="payoutSales" inputmode="decimal" name="Entry.PayoutSales" value="@Money(Model.Entry.PayoutSales)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="subtotal" inputmode="decimal" name="Entry.Subtotal" value="@Money(Model.Entry.Subtotal)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="tax" inputmode="decimal" name="Entry.Tax" value="@Money(Model.Entry.Tax)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="customerFees" inputmode="decimal" name="Entry.CustomerFees" value="@Money(Model.Entry.CustomerFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="taxOnCustomerFees" inputmode="decimal" name="Entry.TaxOnCustomerFees" value="@Money(Model.Entry.TaxOnCustomerFees)" @readOnly /></td>
+                            <td class="calc-cell" id="commissionAndFeesDetail">@Calc(Model.Entry.CommissionAndFees)</td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="commission" inputmode="decimal" name="Entry.Commission" value="@Money(Model.Entry.Commission)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="taxOnCommission" inputmode="decimal" name="Entry.TaxOnCommission" value="@Money(Model.Entry.TaxOnCommission)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="merchantFees" inputmode="decimal" name="Entry.MerchantFees" value="@Money(Model.Entry.MerchantFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="taxOnMerchantFees" inputmode="decimal" name="Entry.TaxOnMerchantFees" value="@Money(Model.Entry.TaxOnMerchantFees)" @readOnly /></td>
+                            <td class="calc-cell" id="marketingSpendDetail">@Calc(Model.Entry.MarketingSpend)</td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="marketingFees" inputmode="decimal" name="Entry.MarketingFees" value="@Money(Model.Entry.MarketingFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="customerDiscount" inputmode="decimal" name="Entry.CustomerDiscount" value="@Money(Model.Entry.CustomerDiscount)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="marketingCredit" inputmode="decimal" name="Entry.MarketingCredit" value="@Money(Model.Entry.MarketingCredit)" @readOnly /></td>
+                            <td class="calc-cell" id="amendmentsDetail">@Calc(Model.Entry.AmendmentsTotal)</td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="errorCharges" inputmode="decimal" name="Entry.ErrorCharges" value="@Money(Model.Entry.ErrorCharges)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="adjustments" inputmode="decimal" name="Entry.Adjustments" value="@Money(Model.Entry.Adjustments)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="totalGstReceived" inputmode="decimal" name="Entry.TotalGstReceived" value="@Money(Model.Entry.TotalGstReceived)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="adFees" inputmode="decimal" name="Entry.AdFees" value="@Money(Model.Entry.AdFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="monthlyCommission" inputmode="decimal" name="Entry.MonthlyCommission" value="@Money(Model.Entry.MonthlyCommission)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="monthlyMarketingFees" inputmode="decimal" name="Entry.MonthlyMarketingFees" value="@Money(Model.Entry.MonthlyMarketingFees)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="gstPaid" inputmode="decimal" name="Entry.GstPaidToDoorDash" value="@Money(Model.Entry.GstPaidToDoorDash)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="pstPaid" inputmode="decimal" name="Entry.PstPaidToDoorDash" value="@Money(Model.Entry.PstPaidToDoorDash)" @readOnly /></td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="posSales" inputmode="decimal" name="Entry.PosSales" value="@Money(Model.Entry.PosSales)" @readOnly /></td>
+                            <td class="calc-cell" id="posDifference">@Calc(Model.Entry.PosDifference)</td>
+                            <td><input class="form-control form-control-sm money-input dd-input" data-key="tipDiscount" inputmode="decimal" name="Entry.TipDiscount" value="@Money(Model.Entry.TipDiscount)" @readOnly /></td>
+                            <td class="calc-cell" id="commissionPercent">@Percent(Model.Entry.CommissionPercent)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="mb-4">
+                <button type="submit" class="btn btn-gold">Save DoorDash</button>
+            </div>
+        }
+    </form>
+}
+
+@section Scripts {
+    <script>
+        function ddAmount(key) {
+            const input = document.querySelector('.dd-input[data-key="' + key + '"]');
+            if (!input || input.value.trim() === '') return 0;
+            const number = parseFloat(String(input.value).replace(/,/g, ''));
+            return isNaN(number) ? 0 : number;
+        }
+        function ddText(number) {
+            return (Math.round((number + Number.EPSILON) * 100) / 100).toFixed(2);
+        }
+        function recalcDoorDash() {
+            const fees = ddAmount('commission') + ddAmount('taxOnCommission') + ddAmount('merchantFees') + ddAmount('taxOnMerchantFees');
+            const marketing = ddAmount('marketingFees') + ddAmount('customerDiscount') - ddAmount('marketingCredit');
+            const amendments = ddAmount('errorCharges') + ddAmount('adjustments');
+            const net = ddAmount('sales') - fees - marketing + amendments;
+            const payout = ddAmount('subtotal') + ddAmount('tax') - ddAmount('customerFees') - ddAmount('taxOnCustomerFees');
+            const difference = ddAmount('sales') - ddAmount('posSales');
+            const sales = ddAmount('sales');
+            const commission = sales === 0 ? 0 : (fees / sales) * 100;
+            const set = function (id, value) {
+                const cell = document.getElementById(id);
+                if (cell) cell.textContent = value;
+            };
+            set('netTotal', ddText(net));
+            set('commissionAndFees', ddText(fees));
+            set('commissionAndFeesDetail', ddText(fees));
+            set('marketingSpend', ddText(marketing));
+            set('marketingSpendDetail', ddText(marketing));
+            set('amendmentsTotal', ddText(amendments));
+            set('amendmentsDetail', ddText(amendments));
+            set('payoutNet', ddText(payout));
+            set('posDifference', ddText(difference));
+            set('commissionPercent', ddText(commission) + '%');
+        }
+        document.querySelectorAll('.dd-input').forEach(function (input) {
+            input.addEventListener('input', recalcDoorDash);
+        });
+        recalcDoorDash();
+    </script>
+}
+
+@if (Model.StoreId > 0)
+{
+    <partial name="_RecentEntries" model="Model.Recent" />
+}
+
+@await Component.InvokeAsync("AuditorDecision", new { storeId = Model.StoreId, entryDate = Model.SaleDate, formKey = EntryForms.DoorDash })

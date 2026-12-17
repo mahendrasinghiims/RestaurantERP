@@ -1,0 +1,52 @@
+@model FormReviewRow
+@{
+    var canReview = User.IsInAnyRole(RoleCodes.Auditor, RoleCodes.SuperAdmin);
+    var canReopen = User.IsInRole(RoleCodes.SuperAdmin);
+}
+
+<div class="panel auditor-decision">
+    <div class="panel-head">
+        <h3>Auditor decision</h3>
+        <span class="status-badge @FormReviewStatuses.BadgeClass(Model.Status)">@FormReviewStatuses.Display(Model.Status)</span>
+    </div>
+    <p class="text-muted">Review this form, then approve it or return it to the @FormReviewParty.Name(Model.OwnerRole). Other forms on this date stay unchanged.</p>
+    @if (!string.IsNullOrWhiteSpace(Model.Remarks) && Model.Status != FormReviewStatuses.UnderReview)
+    {
+        <p class="review-remarks">@Model.Remarks</p>
+    }
+    @if (canReview && Model.Status == FormReviewStatuses.UnderReview)
+    {
+        <form method="post" asp-controller="FormReview" asp-action="Return" class="audit-decision-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="storeId" value="@Model.StoreId" />
+            <input type="hidden" name="entryDate" value="@Model.EntryDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="formKey" value="@Model.FormKey" />
+            <input type="hidden" name="board" value="auditor" />
+            <textarea name="remarks" class="form-control mb-2" rows="2" maxlength="1000" placeholder="Remarks"></textarea>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Return this form to the initiator?');">Return</button>
+                <button type="submit" class="btn btn-gold" formaction="@Url.Action("Approve", "FormReview")" onclick="return confirm('Approve this form?');">Approve</button>
+                <a class="btn btn-outline-dark" asp-controller="Auditor" asp-action="Index">Back to auditor review</a>
+            </div>
+        </form>
+    }
+    else if (canReopen && Model.Status == FormReviewStatuses.Approved)
+    {
+        <form method="post" asp-controller="FormReview" asp-action="Reopen" class="audit-decision-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="storeId" value="@Model.StoreId" />
+            <input type="hidden" name="entryDate" value="@Model.EntryDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="formKey" value="@Model.FormKey" />
+            <input type="hidden" name="board" value="auditor" />
+            <textarea name="remarks" class="form-control mb-2" rows="2" maxlength="1000" required placeholder="Why reopen this form?"></textarea>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-outline-dark" onclick="return confirm('Reopen this approved form?');">Reopen</button>
+                <a class="btn btn-outline-dark" asp-controller="Auditor" asp-action="Index">Back to auditor review</a>
+            </div>
+        </form>
+    }
+    else
+    {
+        <a class="btn btn-outline-dark" asp-controller="Auditor" asp-action="Index">Back to auditor review</a>
+    }
+</div>

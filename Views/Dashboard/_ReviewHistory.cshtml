@@ -1,0 +1,43 @@
+@model DashboardReview
+@if (Model.History.Count == 0)
+{
+    return;
+}
+
+<div class="panel">
+    <div class="panel-head">
+        <h3>Remarks and conversation history</h3>
+    </div>
+    <p class="text-muted">Every comment stays in this history. Remarks are not deleted or overwritten.</p>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Business date</th>
+                    <th>Form name</th>
+                    <th>Raised by</th>
+                    <th>Remarks / comments</th>
+                    <th>Action taken</th>
+                    <th>Previous status</th>
+                    <th>New status</th>
+                    <th>Action date and time</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.History)
+            {
+                <tr>
+                    <td>@item.EntryDate.ToString("dd MMM yyyy")</td>
+                    <td>@item.FormName</td>
+                    <td>@FormReviewParty.Name(item.RaisedByRole)<br /><small class="text-muted">@item.RaisedByName</small></td>
+                    <td class="review-remarks">@(string.IsNullOrWhiteSpace(item.Remarks) ? "—" : item.Remarks)</td>
+                    <td>@item.ActionTaken</td>
+                    <td>@FormReviewStatuses.Display(item.PreviousStatus)</td>
+                    <td>@FormReviewStatuses.Display(item.NewStatus)</td>
+                    <td>@item.ActionAtLocal.ToString("dd MMM yyyy HH:mm")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

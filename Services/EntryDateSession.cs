@@ -6,6 +6,7 @@ public class EntryDateSession
 {
     public const string DateKey = "EntryDate";
     public const string StoreKey = "EntryStoreId";
+    public const string ReviewKey = "EntryReviewOpen";
 
     private readonly IHttpContextAccessor _http;
 
@@ -34,11 +35,28 @@ public class EntryDateSession
         }
     }
 
-    public void Set(DateTime date, int storeId)
+    public bool IsReviewOpen(int storeId, DateTime date)
+        => string.Equals(ReviewToken(), Token(storeId, date), StringComparison.Ordinal);
+
+    public void Set(DateTime date, int storeId, bool openReview = false)
     {
         var session = _http.HttpContext?.Session
             ?? throw new InvalidOperationException("Session is not available.");
         session.SetString(DateKey, date.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         session.SetInt32(StoreKey, storeId);
+        if (openReview)
+        {
+            session.SetString(ReviewKey, Token(storeId, date));
+        }
+        else
+        {
+            session.Remove(ReviewKey);
+        }
     }
+
+    private string? ReviewToken()
+        => _http.HttpContext?.Session.GetString(ReviewKey);
+
+    private static string Token(int storeId, DateTime date)
+        => storeId + "|" + date.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
